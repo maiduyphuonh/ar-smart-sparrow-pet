@@ -1,0 +1,9 @@
+services:
+  ai-backend:
+    build: .
+    container_name: ar_pet_deepseek_server
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    restart: always
