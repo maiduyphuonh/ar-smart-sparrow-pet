@@ -71,3 +71,16 @@ ehthumbs.db
 Thumbs.db
 .idea/
 .vscode/
+
+# ==========================================
+# Keys, Certificates & Firebase Secrets
+# ==========================================
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+*.pem
+*.key
+serviceAccountKey*.json
+GoogleService-Info.plist
+google-services.json

@@ -19,7 +19,7 @@ namespace ARSmartPet.AR
         [SerializeField] private float ringDistance = 0.85f;
 
         [Header("Tiểu Cảnh Tự Động (Khi chưa kéo Asset Store)")]
-        [SerializeField] private bool buildProceduralPropsWhenEmpty = true;
+        [SerializeField] private bool buildProceduralPropsWhenEmpty = false;
         [SerializeField] private int grassTuftCount = 7;
         [SerializeField] private int pebbleCount = 5;
 

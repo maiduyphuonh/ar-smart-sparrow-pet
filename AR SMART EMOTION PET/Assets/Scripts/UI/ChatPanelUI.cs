@@ -157,12 +157,22 @@ namespace ARSmartPet.UI
             }
         }
 
-        // Các nút test nhanh giúp Phương test trực tiếp trên iPhone mà chưa cần chờ UI của Phú
+        private void OnDisable()
+        {
+            ARPlacementController.ClearGuiBlockRect("ChatPanelUI");
+        }
+
+        // Các nút test nhanh giúp Phương test trực tiếp trên iPhone
         private void OnGUI()
         {
-            if (!showQuickTestOverlay) return;
+            if (!showQuickTestOverlay)
+            {
+                ARPlacementController.ClearGuiBlockRect("ChatPanelUI");
+                return;
+            }
 
             float w = Screen.width;
+            ARPlacementController.SetGuiBlockRect("ChatPanelUI", new Rect(0f, 0f, w, 415f));
             GUIStyle boxStyle = new GUIStyle(GUI.skin.box) { fontSize = 26, wordWrap = true, alignment = TextAnchor.MiddleLeft };
             GUIStyle btnStyle = new GUIStyle(GUI.skin.button) { fontSize = 24 };
 
