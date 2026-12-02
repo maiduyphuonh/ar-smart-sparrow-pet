@@ -54,10 +54,7 @@ def call_deepseek(prompt: str, model: str = "deepseek-reasoner"):
         method="POST"
     )
 
-    try:
-        ctx = ssl.create_default_context()
-    except Exception:
-        ctx = ssl._create_unverified_context()
+    ctx = ssl._create_unverified_context()
 
     try:
         with urllib.request.urlopen(req, context=ctx, timeout=60) as response:

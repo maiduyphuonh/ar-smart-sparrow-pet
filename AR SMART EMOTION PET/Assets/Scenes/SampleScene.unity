@@ -387,6 +387,56 @@ Transform:
   - {fileID: 2001330168}
   m_Father: {fileID: 2089810285}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1879712913
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1879712915}
+  - component: {fileID: 1879712914}
+  m_Layer: 0
+  m_Name: ChatPanel
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1879712914
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1879712913}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 00b6830658caf4906b630a22916465fb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ARSmartPet.UI.ChatPanelUI
+  chatApiUrl: http://127.0.0.1:8000/api/v1/chat
+  panelRoot: {fileID: 0}
+  messageInput: {fileID: 0}
+  sendButton: {fileID: 0}
+  chatHistoryText: {fileID: 0}
+  showQuickTestOverlay: 1
+--- !u!4 &1879712915
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1879712913}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 19.85326, y: -0, z: -18.21476}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &2001330167
 GameObject:
   m_ObjectHideFlags: 0
@@ -633,7 +683,7 @@ GameObject:
   - component: {fileID: 2089810284}
   - component: {fileID: 2089810283}
   - component: {fileID: 2089810282}
-  - component: {fileID: 2089810281}
+  - component: {fileID: 2089810286}
   m_Layer: 0
   m_Name: XR Origin
   m_TagString: Untagged
@@ -641,19 +691,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &2089810281
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2089810280}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8b6d8892057d34900a5e821b587b492d, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ARPlaceTest
-  objectToPlace: {fileID: 6788538757290762323, guid: ad4137f595ec8e2449cacca9df7d3735, type: 3}
 --- !u!114 &2089810282
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -720,6 +757,24 @@ Transform:
   - {fileID: 1874296423}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2089810286
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2089810280}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 739f8c2dd7855494cb7fad3fd93607b9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ARSmartPet.AR.ARPlacementController
+  petPrefab: {fileID: 6788538757290762323, guid: ad4137f595ec8e2449cacca9df7d3735, type: 3}
+  defaultScale: {x: 0.4, y: 0.4, z: 0.4}
+  hidePlanesAfterPlace: 1
+  autoAttachVisualHelpers: 1
+  planeManager: {fileID: 0}
+  placementReticle: {fileID: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -728,3 +783,4 @@ SceneRoots:
   - {fileID: 832575519}
   - {fileID: 1175085202}
   - {fileID: 2089810285}
+  - {fileID: 1879712915}
