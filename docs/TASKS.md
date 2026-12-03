@@ -1,10 +1,9 @@
 # Tasks — AR Smart Sparrow Pet (Solo 9 Ngày: 02/12 → 11/12/2026)
 
 ## Đang làm
-- [ ] **N2 (03/12):** Xuất/tải `backend/models/yolov8n.onnx` (~12MB), viết `backend/services/vision.py` (`onnxruntime` CPU), dọn `backend/main.py` (`/`, `/health`, `/api/v1/vision`), build `Dockerfile` `< 400MB` và test `curl` *(đã có spec ở `docs/ACTIVE_TASK.md`)*.
+- [ ] **N3 (04/12):** Viết `Scripts/AR/ARFoodScanner.cs` chụp `ARCamera` gửi `/api/v1/vision` qua `BackendClient` -> chim ăn táo bay + log `"vision"` lên Firebase.
 
 ## Backlog
-- [ ] **N3 (04/12):** Viết `Scripts/Net/VisionApiClient.cs` (timeout 8s + fallback) & `Scripts/AR/ARFoodScanner.cs` chụp `ARCamera` gửi `/api/v1/vision` -> chim ăn táo bay + log `"vision"` lên Firebase.
 - [ ] **N4 (05/12):** Viết `Scripts/Pet/PetStats.cs` (`hunger`/`mood`/`coin`, decay, `PlayerPrefs`, debounce 2s sync Firebase) + dựng 2D HUD Canvas Portrait (`HUDController.cs`), gỡ `ChatPanelUI`/`OnGUI` cũ.
 - [ ] **N5 (06/12):** Dựng Panel Mini-Game 2D Overlay trong `SampleScene.unity` + `Scripts/MiniGame/CatchFruitOverlayUI.cs` (hứng trái cây 30s, `+2 Coin`/`+2 Mood`, đóng về AR không mất tracking).
 - [ ] **N6 (07/12):** Polish thẩm mỹ (tuỳ chọn gắn pack Low-Poly Free Asset Store), dọn file thừa (`ChatPanelUI.cs`, `PetChatController.cs`, `ARPlaceTest.cs`), kiểm tra 60 FPS & `ARLightSync`.
@@ -21,14 +20,15 @@
 - [x] Chốt phạm vi Solo 9 ngày (bỏ Chat AI, dùng YOLOv8n ONNX + Firebase REST + 2D Overlay) và khởi tạo bộ ngữ cảnh `/bootstrap` (`AGENTS.md` + `docs/`).
 - [x] **N1 (02/12):** Thêm `AR Background Renderer Feature` vào `Mobile_Renderer.asset` & `PC_Renderer.asset`, sửa lỗi xuyên chạm nút UI (`allowTapToReposition = false` + `EventSystem.RaycastAll` + `SetGuiBlockRect`), xác minh camera thật + chim đứng cố định trên iPhone `Dphuong`.
 - [x] **N1 (02/12):** Tạo Firebase Realtime Database (rule `users/$uid`), viết `AppConfig.cs` (+ `Resources/AppConfig.asset`), `DtoModels.cs`, `BackendClient.cs`, `FirebaseRestClient.cs`, `AppConfigCreator.cs` và xác minh ghi/đọc + nhảy số `coin` realtime trực tiếp trên Firebase Console từ iPhone `Dphuong`.
+- [x] **N2 (02–03/12):** Tải & xác minh `backend/models/yolov8n.onnx` (`12.2MB`, `[1, 3, 640, 640] -> [1, 84, 8400]`), viết `backend/services/vision.py` (`onnxruntime` CPU + NMS thuần `numpy`), viết lại `backend/main.py` (`/`, `/health` trả `503` khi chưa sẵn sàng, `/api/v1/vision`), đóng gói Docker slim `375MB` (`< 400MB`, non-root `appuser`, không `.env`), đồng bộ `DtoModels.cs`/`BackendClient.cs`/`AppConfig.cs`, pass review độc lập & test `curl`.
 
 ## Bằng chứng 6 tiêu chí chấm điểm (100/100)
 - [ ] Unity 2D & 3D (20đ): Sparrow AR + bóng đổ thật + HUD 2D + Mini-game 30s
-- [ ] AR & Deep Learning (20đ): ARKit mặt bàn thật + YOLOv8n ONNX nhận diện đồ ăn thật
+- [ ] AR & Deep Learning (20đ): ARKit mặt bàn thật + YOLOv8n ONNX nhận diện đồ ăn thật *(backend ONNX đã xác minh `apple 0.6357`, cần nối ARCamera ở N3)*
 - [x] Mobile Deployment (20đ — baseline): Đã chạy trên iPhone `Dphuong` *(cần re-build final `10/12`)*
 - [x] Cloud IO (20đ — baseline): Firebase Realtime Database Console nhảy số realtime (`users/{uid}/stats` & `events`) từ iPhone `Dphuong`
-- [ ] Docker (20đ): `docker compose up --build` (`< 400MB`, tự chủ không cần API key) + Cloud URL
+- [x] Docker (20đ — local baseline): `docker compose up --build` (`ar-pet-vision-backend:latest` **375MB** `< 400MB`, tự chủ không cần API key/file `.env`, `/health` + `/api/v1/vision` pass) *(cần deploy Cloud URL ở N7)*
 - [ ] Supporting Work (0đ trừ): Video Backup 3–5 phút + Slide PDF + Báo cáo DOCX + Git sạch
 
 ## Trạng thái hiện tại
-- Cập nhật: 2026-12-02 | Nhánh: `main` | Đã hoàn tất **N1** (AR Camera + Portrait + khóa vị trí chim + Firebase RTDB REST). Bước tiếp theo: Commit mốc sạch N1 lên `main`, sau đó tạo nhánh `feat/n2-yolov8-onnx-docker` thực hiện **N2** theo [docs/ACTIVE_TASK.md](ACTIVE_TASK.md).
+- Cập nhật: 2026-12-03 | Nhánh: `feat/n2-yolov8-onnx-docker` | Đã hoàn tất **N2** và xử lý toàn bộ góp ý từ Báo cáo Nghiệm thu Độc lập (chặn `PerformanceTestRun*.json*` trong `.gitignore`, kiểm tra `vision_ready` + chống gọi trùng trong `BackendClient.cs`, trả HTTP `503` trên `/health` khi chưa sẵn sàng, gỡ `PetStateDto`, chạy Docker `375MB` dưới quyền non-root `appuser`). Bước tiếp theo: Xác nhận Unity Editor compile C# không lỗi trên bản SSD local, xoá 4 file `PerformanceTestRun*` trong `Assets/Resources/` qua Unity Editor, commit & merge nhánh `feat/n2-yolov8-onnx-docker` vào `main`, rồi bắt đầu **N3** (`ARFoodScanner.cs`).

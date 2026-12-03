@@ -1,6 +1,5 @@
 using System;
 using System.Collections;
-using System.Text;
 using ARSmartPet.Core;
 using UnityEngine;
 using UnityEngine.Networking;
@@ -8,8 +7,8 @@ using UnityEngine.Networking;
 namespace ARSmartPet.Net
 {
     /// <summary>
-    /// Wrapper UnityWebRequest gọi FastAPI Backend (/health, /api/v1/chat, /api/v1/vision).
-    /// Tuân thủ Zero-Crash Rules: timeout <= 5s (8s cho Vision) và luôn có fallback offline.
+    /// Wrapper UnityWebRequest gọi FastAPI Vision Backend (/health, /api/v1/vision).
+    /// Tuân thủ Zero-Crash Rules: timeout <= 5s (/health) / 8s (/api/v1/vision) và luôn có fallback offline.
     /// </summary>
     public class BackendClient : MonoBehaviour
     {
@@ -19,7 +18,8 @@ namespace ARSmartPet.Net
         [SerializeField] private AppConfig config;
 
         public AppConfig Config => config != null ? config : (config = AppConfig.LoadOrDefault());
-        public bool IsRequestInFlight { get; private set; }
+        private int _inFlightCount;
+        public bool IsRequestInFlight => _inFlightCount > 0;
 
         private void Awake()
         {
@@ -36,24 +36,24 @@ namespace ARSmartPet.Net
             }
         }
 
+        private void OnDisable()
+        {
+            _inFlightCount = 0;
+        }
+
         public void CheckHealth(Action<bool, HealthResponseDto> onComplete)
         {
             StartCoroutine(HealthRoutine(onComplete));
         }
 
-        public void SendChat(string message, string userId, PetStateDto petState, Action<ChatResponseDto> onComplete)
+        public void ScanFoodImage(byte[] jpgBytes, Action<VisionResponseDto> onComplete)
         {
-            if (string.IsNullOrWhiteSpace(message))
+            if (IsRequestInFlight)
             {
-                onComplete?.Invoke(BuildOfflineChatFallback(string.Empty));
+                Debug.LogWarning("[BackendClient] Đang có yêu cầu nhận diện đang chạy, bỏ qua lần gọi trùng.");
                 return;
             }
 
-            StartCoroutine(ChatRoutine(message.Trim(), userId, petState ?? new PetStateDto(), onComplete));
-        }
-
-        public void ScanFoodImage(byte[] jpgBytes, Action<VisionResponseDto> onComplete)
-        {
             if (jpgBytes == null || jpgBytes.Length == 0)
             {
                 onComplete?.Invoke(BuildOfflineVisionFallback("Không chụp được khung hình camera."));
@@ -76,7 +76,7 @@ namespace ARSmartPet.Net
                     try
                     {
                         var dto = JsonUtility.FromJson<HealthResponseDto>(req.downloadHandler.text);
-                        onComplete?.Invoke(true, dto);
+                        onComplete?.Invoke(dto != null && dto.vision_ready, dto);
                     }
                     catch (Exception e)
                     {
@@ -92,163 +92,45 @@ namespace ARSmartPet.Net
             }
         }
 
-        private IEnumerator ChatRoutine(string message, string userId, PetStateDto petState, Action<ChatResponseDto> onComplete)
-        {
-            IsRequestInFlight = true;
-            string url = Config.GetChatUrl();
-
-            var payload = new ChatRequestDto
-            {
-                message = message,
-                user_id = string.IsNullOrWhiteSpace(userId) ? "anonymous" : userId,
-                pet_state = petState
-            };
-
-            string jsonBody = JsonUtility.ToJson(payload);
-            ChatResponseDto result = null;
-
-            using (UnityWebRequest req = new UnityWebRequest(url, UnityWebRequest.kHttpVerbPOST))
-            {
-                req.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(jsonBody));
-                req.downloadHandler = new DownloadHandlerBuffer();
-                req.SetRequestHeader("Content-Type", "application/json");
-                req.timeout = Config.defaultTimeoutSeconds;
-
-                yield return req.SendWebRequest();
-
-                if (req.result == UnityWebRequest.Result.Success)
-                {
-                    try
-                    {
-                        result = JsonUtility.FromJson<ChatResponseDto>(req.downloadHandler.text);
-                        if (result != null && string.IsNullOrEmpty(result.source))
-                        {
-                            result.source = "deepseek";
-                        }
-                    }
-                    catch (Exception e)
-                    {
-                        Debug.LogWarning($"[BackendClient] Lỗi parse /api/v1/chat: {e.Message}");
-                    }
-                }
-                else
-                {
-                    Debug.LogWarning($"[BackendClient] /api/v1/chat offline/timeout ({url}): {req.error}");
-                }
-            }
-
-            IsRequestInFlight = false;
-            onComplete?.Invoke(result ?? BuildOfflineChatFallback(message));
-        }
-
         private IEnumerator VisionRoutine(byte[] jpgBytes, Action<VisionResponseDto> onComplete)
         {
-            IsRequestInFlight = true;
+            _inFlightCount++;
             string url = Config.GetVisionUrl();
             VisionResponseDto result = null;
 
-            WWWForm form = new WWWForm();
-            form.AddBinaryData("file", jpgBytes, "frame.jpg", "image/jpeg");
-
-            using (UnityWebRequest req = UnityWebRequest.Post(url, form))
+            try
             {
-                req.timeout = Config.visionTimeoutSeconds;
-                yield return req.SendWebRequest();
+                WWWForm form = new WWWForm();
+                form.AddBinaryData("file", jpgBytes, "frame.jpg", "image/jpeg");
 
-                if (req.result == UnityWebRequest.Result.Success)
+                using (UnityWebRequest req = UnityWebRequest.Post(url, form))
                 {
-                    try
+                    req.timeout = Config.visionTimeoutSeconds;
+                    yield return req.SendWebRequest();
+
+                    if (req.result == UnityWebRequest.Result.Success)
                     {
-                        result = JsonUtility.FromJson<VisionResponseDto>(req.downloadHandler.text);
+                        try
+                        {
+                            result = JsonUtility.FromJson<VisionResponseDto>(req.downloadHandler.text);
+                        }
+                        catch (Exception e)
+                        {
+                            Debug.LogWarning($"[BackendClient] Lỗi parse /api/v1/vision: {e.Message}");
+                        }
                     }
-                    catch (Exception e)
+                    else
                     {
-                        Debug.LogWarning($"[BackendClient] Lỗi parse /api/v1/vision: {e.Message}");
+                        Debug.LogWarning($"[BackendClient] /api/v1/vision lỗi ({url}): {req.error}");
                     }
-                }
-                else
-                {
-                    Debug.LogWarning($"[BackendClient] /api/v1/vision lỗi ({url}): {req.error}");
                 }
             }
+            finally
+            {
+                _inFlightCount = Mathf.Max(0, _inFlightCount - 1);
+            }
 
-            IsRequestInFlight = false;
             onComplete?.Invoke(result ?? BuildOfflineVisionFallback("Chíp chíp! Không kết nối được máy chủ nhận diện ảnh, bạn thử bấm Cho Ăn thủ công nhé!"));
-        }
-
-        /// <summary>
-        /// Lớp fallback offline ngay trong Unity khi mất Wi-Fi hoặc server timeout (>5s).
-        /// </summary>
-        public static ChatResponseDto BuildOfflineChatFallback(string userMessage)
-        {
-            string lower = (userMessage ?? string.Empty).ToLowerInvariant();
-
-            if (lower.Contains("ăn") || lower.Contains("táo") || lower.Contains("đói") || lower.Contains("ngon"))
-            {
-                return new ChatResponseDto
-                {
-                    reply = "Chíp chíp! Nghe nhắc tới đồ ăn là mình đói bụng liền đó, cho mình ăn táo nha!",
-                    emotion = "eating",
-                    animation = "Eat",
-                    eyes = "Eyes_Excited",
-                    mood_delta = 5,
-                    coin_delta = 1,
-                    source = "fallback"
-                };
-            }
-
-            if (lower.Contains("buồn") || lower.Contains("mệt") || lower.Contains("khó") || lower.Contains("áp lực") || lower.Contains("stress"))
-            {
-                return new ChatResponseDto
-                {
-                    reply = "Chíp chíp! Thương bạn quá, nghỉ ngơi một chút nhé, mình luôn ở cạnh cổ vũ bạn!",
-                    emotion = "comfort",
-                    animation = "Bounce",
-                    eyes = "Eyes_Sad",
-                    mood_delta = 6,
-                    coin_delta = 1,
-                    source = "fallback"
-                };
-            }
-
-            if (lower.Contains("ngủ") || lower.Contains("khuya") || lower.Contains("đêm"))
-            {
-                return new ChatResponseDto
-                {
-                    reply = "Chíp chíp! Chúc bạn ngủ thật ngon và mơ đẹp nhé!",
-                    emotion = "sleepy",
-                    animation = "Sit",
-                    eyes = "Eyes_Sleep",
-                    mood_delta = 4,
-                    coin_delta = 1,
-                    source = "fallback"
-                };
-            }
-
-            if (lower.Contains("vui") || lower.Contains("điểm cao") || lower.Contains("tuyệt") || lower.Contains("yêu") || lower.Contains("giỏi"))
-            {
-                return new ChatResponseDto
-                {
-                    reply = "Chíp chíp! Nghe tin vui mà mình muốn nhảy cẫng lên luôn nè, giỏi quá đi!",
-                    emotion = "happy",
-                    animation = "Jump",
-                    eyes = "Eyes_Happy",
-                    mood_delta = 8,
-                    coin_delta = 2,
-                    source = "fallback"
-                };
-            }
-
-            return new ChatResponseDto
-            {
-                reply = "Chíp chíp! Mình vẫn đang lắng nghe bạn ở đây nè (chế độ ngoại tuyến)!",
-                emotion = "happy",
-                animation = "Bounce",
-                eyes = "Eyes_Happy",
-                mood_delta = 3,
-                coin_delta = 1,
-                source = "fallback"
-            };
         }
 
         private static VisionResponseDto BuildOfflineVisionFallback(string msg)
@@ -257,9 +139,12 @@ namespace ARSmartPet.Net
             {
                 found = false,
                 food_item = "unknown",
+                food_label_vi = string.Empty,
                 confidence = 0f,
                 hunger_restore = 0,
-                animation = "Idle_A",
+                mood_bonus = 0,
+                coin_bonus = 0,
+                animation = "Bounce",
                 eyes = "Eyes_Blink",
                 message = msg
             };

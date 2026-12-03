@@ -11,36 +11,8 @@ namespace ARSmartPet.Net
     public class HealthResponseDto
     {
         public string status;
-        public bool deepseek_configured;
+        public string model;
         public bool vision_ready;
-    }
-
-    [Serializable]
-    public class PetStateDto
-    {
-        public int hunger = 80;
-        public int mood = 85;
-        public int coin = 10;
-    }
-
-    [Serializable]
-    public class ChatRequestDto
-    {
-        public string message;
-        public string user_id;
-        public PetStateDto pet_state;
-    }
-
-    [Serializable]
-    public class ChatResponseDto
-    {
-        public string reply;
-        public string emotion;
-        public string animation;
-        public string eyes;
-        public int mood_delta;
-        public int coin_delta;
-        public string source;
     }
 
     [Serializable]
@@ -48,8 +20,11 @@ namespace ARSmartPet.Net
     {
         public bool found;
         public string food_item;
+        public string food_label_vi;
         public float confidence;
         public int hunger_restore;
+        public int mood_bonus;
+        public int coin_bonus;
         public string animation;
         public string eyes;
         public string message;

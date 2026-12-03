@@ -20,6 +20,7 @@ ExportedObj/
 *.slnx
 **/Assets/_Recovery/
 **/Assets/_Recovery.meta
+**/Assets/Resources/PerformanceTestRun*.json*
 *.suo
 *.tmp
 *.user
