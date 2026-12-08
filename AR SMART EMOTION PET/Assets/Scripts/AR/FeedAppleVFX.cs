@@ -21,6 +21,8 @@ namespace ARSmartPet.AR
         private bool _isFeeding = false;
         private ParticleSystem _crumbParticles;
 
+        public bool IsFeeding => _isFeeding;
+
         public void TriggerFeed(Action onEaten = null)
         {
             if (_isFeeding) return;

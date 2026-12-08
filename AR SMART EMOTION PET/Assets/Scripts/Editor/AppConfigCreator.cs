@@ -1,11 +1,13 @@
 #if UNITY_EDITOR
 using System.IO;
+using ARSmartPet.AR;
 using ARSmartPet.Cloud;
 using ARSmartPet.Core;
 using ARSmartPet.Net;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.XR.ARFoundation;
 
 namespace ARSmartPet.Editor
 {
@@ -74,13 +76,55 @@ namespace ARSmartPet.Editor
             Debug.Log("[ARSmartPet] Đã gắn AppServices (BackendClient + FirebaseRestClient) và liên kết AppConfig.asset! Nhớ bấm Cmd+S để lưu Scene.");
         }
 
+        [MenuItem("ARSmartPet/3. Setup N3 ARFoodScanner in Current Scene")]
+        public static void SetupN3FoodScannerInScene()
+        {
+            // Đảm bảo AppServices, BackendClient và FirebaseRestClient đã tồn tại
+            SetupN2AppServicesInScene();
+
+            GameObject servicesObj = GameObject.Find("AppServices");
+            if (servicesObj == null)
+            {
+                Debug.LogWarning("[ARSmartPet] Không tìm thấy AppServices trong Scene.");
+                return;
+            }
+
+            ARFoodScanner scanner = servicesObj.GetComponent<ARFoodScanner>();
+            if (scanner == null)
+            {
+                scanner = Undo.AddComponent<ARFoodScanner>(servicesObj);
+            }
+
+            ARCameraManager arCam = Object.FindFirstObjectByType<ARCameraManager>();
+            BackendClient backend = servicesObj.GetComponent<BackendClient>();
+            FirebaseRestClient firebase = servicesObj.GetComponent<FirebaseRestClient>();
+
+            AssignObjectRef(scanner, "arCameraManager", arCam);
+            AssignObjectRef(scanner, "backendClient", backend);
+            AssignObjectRef(scanner, "firebaseClient", firebase);
+
+            EditorSceneManager.MarkSceneDirty(servicesObj.scene);
+            Selection.activeGameObject = servicesObj;
+            EditorGUIUtility.PingObject(servicesObj);
+
+            Debug.Log(
+                $"[ARSmartPet] Đã gắn ARFoodScanner lên AppServices! ARCameraManager={(arCam != null ? arCam.name : "CHƯA TÌM THẤY")}. Nhớ bấm Cmd+S để lưu Scene."
+            );
+        }
+
         private static void AssignConfig(Object target, AppConfig config)
         {
+            AssignObjectRef(target, "config", config);
+        }
+
+        private static void AssignObjectRef(Object target, string propertyName, Object value)
+        {
+            if (target == null) return;
             var so = new SerializedObject(target);
-            var prop = so.FindProperty("config");
+            var prop = so.FindProperty(propertyName);
             if (prop != null)
             {
-                prop.objectReferenceValue = config;
+                prop.objectReferenceValue = value;
                 so.ApplyModifiedPropertiesWithoutUndo();
             }
         }

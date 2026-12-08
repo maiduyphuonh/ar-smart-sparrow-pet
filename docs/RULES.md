@@ -15,6 +15,8 @@
 - Feature Freeze từ `09/12/2026`; nếu cuối N3 `yolov8n.onnx` lỗi toán tử thì kill-switch sang MobileNetV3 ONNX.
 - FastAPI inference CPU phải chạy qua `run_in_threadpool`, và Docker healthcheck phải kiểm tra `vision_ready == true` thay vì chỉ HTTP 200.
 - Chặn `PerformanceTestRun*.json*` trong `.gitignore` để package Unity Performance Testing không đẩy file rác vào `Assets/Resources/` và bản build iOS.
+- Chụp ảnh màn hình/camera fallback (`cam.Render`, `ReadPixels`) phải chạy sau `WaitForEndOfFrame`, không gọi trực tiếp trong `OnGUI` để tránh lỗi SRP/URP.
+- Chụp ARKit `XRCpuImage` phải bọc `using (cpuImage)` và giải phóng `GCHandle` / `Texture2D` tạm trong `finally` để tránh đứng khung hình camera iOS.
 
 ## Bài học lỗi đã gặp
 - [2026-11-13] GitHub Push Protection (GH013) chặn push vì lộ `sk-...` → Chỉ đọc API key từ `.env` đã gitignore, không hardcode.
