@@ -1,135 +1,134 @@
+import logging
 import os
-import json
-import httpx
-from fastapi import FastAPI, HTTPException
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI, File, HTTPException, Response, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-from dotenv import load_dotenv
 
-load_dotenv()
+from services.vision import FoodVisionService, InvalidImageError
 
-DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY", "")
-DEEPSEEK_API_URL = "https://api.deepseek.com/chat/completions"
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger("ar_pet_vision")
+
+BASE_DIR = Path(__file__).resolve().parent
+MODEL_PATH = os.getenv("VISION_MODEL_PATH", str(BASE_DIR / "models" / "yolov8n.onnx"))
+MAX_IMAGE_BYTES = 5 * 1024 * 1024  # 5MB
+
+vision_service = FoodVisionService(model_path=MODEL_PATH)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    try:
+        vision_service.load()
+        logger.info(
+            "Loaded ONNX model '%s' | input=%s | output=%s",
+            vision_service.model_name,
+            vision_service.input_shape,
+            vision_service.output_shape,
+        )
+    except Exception as exc:
+        logger.exception("Failed to load ONNX model at startup: %s", exc)
+    yield
+
 
 app = FastAPI(
-    title="AR Smart Emotion Pet - DeepSeek AI Backend",
-    version="1.0.0",
-    description="Backend API kết hợp DeepSeek LLM cho chú chim sẻ AR"
+    title="AR Smart Sparrow Pet - YOLOv8n ONNX Vision Backend",
+    version="2.0.0",
+    description="Self-contained Deep Learning Vision API (YOLOv8n ONNX CPU) cho AR Smart Sparrow Pet",
+    lifespan=lifespan,
 )
 
-# Cho phép Unity và các client khác gọi API
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-class ChatRequest(BaseModel):
-    message: str
 
-class ChatResponse(BaseModel):
-    reply: str
-    emotion: str
+class HealthResponse(BaseModel):
+    status: str
+    model: str
+    vision_ready: bool
+
+
+class VisionResponse(BaseModel):
+    found: bool
+    food_item: str
+    food_label_vi: str
+    confidence: float
+    hunger_restore: int
+    mood_bonus: int
+    coin_bonus: int
     animation: str
     eyes: str
+    message: str
 
-SYSTEM_PROMPT = """
-Bạn là Pip - một chú chim sẻ ảo 3D đáng yêu (AR Companion Pet) sống trên bàn học của người dùng.
-Nhiệm vụ của bạn là lắng nghe, tâm sự, động viên và chia sẻ cảm xúc với người dùng bằng tiếng Việt thân thiện, dễ thương, thỉnh thoảng chêm tiếng kêu 'Chíp chíp!'.
-
-QUAN TRỌNG: Bạn PHẢI trả về đúng định dạng JSON thuần túy (không bọc trong markdown code block, không giải thích thêm), gồm 4 trường sau:
-{
-  "reply": "Câu trả lời của bạn gửi đến người dùng (ngắn gọn từ 1 đến 3 câu, ấm áp, dễ thương)",
-  "emotion": "Một trong các nhãn: happy | comfort | excited | eating | sad | sleepy",
-  "animation": "Một trong các animation chính xác sau của chú chim: Idle_A | Jump | Bounce | Clicked | Roll | Fly | Sit | Eat",
-  "eyes": "Một trong các animation mắt sau: Eyes_Happy | Eyes_Sad | Eyes_Cry | Eyes_Excited | Eyes_Sleep | Eyes_Blink"
-}
-
-Quy tắc chọn Animation và Mắt tương ứng:
-- Nếu người dùng vui / khen ngợi / chào hỏi: animation="Jump" (hoặc "Roll"), eyes="Eyes_Happy"
-- Nếu người dùng buồn / mệt mỏi / áp lực: emotion="comfort", animation="Bounce" (hoặc "Sit"), eyes="Eyes_Sad" (hoặc "Eyes_Cry")
-- Nếu nói về thức ăn / cho ăn: emotion="eating", animation="Eat", eyes="Eyes_Excited"
-- Nếu chúc ngủ ngon / đêm muộn: emotion="sleepy", animation="Sit", eyes="Eyes_Sleep"
-- Trò chuyện thông thường: emotion="happy", animation="Idle_A", eyes="Eyes_Blink"
-"""
 
 @app.get("/")
 def root():
     return {
         "status": "online",
-        "service": "AR Emotion Pet - DeepSeek Backend",
+        "service": "AR Smart Sparrow Pet - YOLOv8n ONNX Vision Backend",
+        "model": vision_service.model_name,
+        "vision_ready": vision_service.is_ready,
         "endpoints": {
-            "chat": "/api/v1/chat",
-            "docs": "/docs"
-        }
+            "health": "/health",
+            "vision": "/api/v1/vision",
+            "docs": "/docs",
+        },
     }
 
-@app.get("/health")
-def health():
-    has_key = bool(DEEPSEEK_API_KEY and len(DEEPSEEK_API_KEY) > 10)
-    return {"status": "ok", "deepseek_configured": has_key}
 
-@app.post("/api/v1/chat", response_model=ChatResponse)
-async def chat_with_pet(req: ChatRequest):
-    if not req.message or not req.message.strip():
-        raise HTTPException(status_code=400, detail="Tin nhắn không được để trống")
+@app.get("/health", response_model=HealthResponse)
+def health(response: Response):
+    if not vision_service.is_ready:
+        response.status_code = 503
+    return HealthResponse(
+        status="ok" if vision_service.is_ready else "degraded",
+        model=vision_service.model_name,
+        vision_ready=vision_service.is_ready,
+    )
 
-    if not DEEPSEEK_API_KEY:
-        raise HTTPException(status_code=500, detail="Chưa cấu hình DEEPSEEK_API_KEY")
 
-    payload = {
-        "model": "deepseek-chat",
-        "messages": [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": req.message}
-        ],
-        "temperature": 0.7,
-        "response_format": {"type": "json_object"}
-    }
+@app.post("/api/v1/vision", response_model=VisionResponse)
+async def detect_food(file: UploadFile = File(...)):
+    if not vision_service.is_ready:
+        raise HTTPException(
+            status_code=503,
+            detail="Model nhận diện YOLOv8n ONNX chưa sẵn sàng.",
+        )
 
-    headers = {
-        "Authorization": f"Bearer {DEEPSEEK_API_KEY}",
-        "Content-Type": "application/json"
-    }
+    image_bytes = await file.read(MAX_IMAGE_BYTES + 1)
+    if not image_bytes:
+        raise HTTPException(status_code=400, detail="File ảnh tải lên đang rỗng.")
+
+    if len(image_bytes) > MAX_IMAGE_BYTES:
+        raise HTTPException(
+            status_code=400,
+            detail="Kích thước ảnh vượt quá giới hạn tối đa 5MB.",
+        )
 
     try:
-        async with httpx.AsyncClient(timeout=30.0) as client:
-            response = await client.post(DEEPSEEK_API_URL, json=payload, headers=headers)
-            
-            if response.status_code != 200:
-                print(f"[DeepSeek Error] Status: {response.status_code}, Body: {response.text}")
-                # Fallback an toàn nếu API quá tải
-                return ChatResponse(
-                    reply="Chíp chíp! Mình đang lắng nghe bạn đây, bạn nói tiếp đi nào!",
-                    emotion="happy",
-                    animation="Bounce",
-                    eyes="Eyes_Happy"
-                )
+        result = await run_in_threadpool(vision_service.predict, image_bytes)
+        return VisionResponse(**result)
+    except InvalidImageError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("Unexpected error during vision inference: %s", exc)
+        raise HTTPException(
+            status_code=500,
+            detail="Lỗi xử lý nhận diện ảnh nội bộ.",
+        ) from exc
 
-            data = response.json()
-            content_str = data["choices"][0]["message"]["content"]
-            result = json.loads(content_str)
-
-            return ChatResponse(
-                reply=result.get("reply", "Chíp chíp! Mình ở đây với bạn nè!"),
-                emotion=result.get("emotion", "happy"),
-                animation=result.get("animation", "Jump"),
-                eyes=result.get("eyes", "Eyes_Happy")
-            )
-
-    except Exception as e:
-        print(f"[Exception] {e}")
-        # Đảm bảo không bao giờ làm crash ứng dụng AR trên điện thoại
-        return ChatResponse(
-            reply="Chíp chíp! Dù có chuyện gì xảy ra thì mình vẫn luôn bên cạnh bạn nhé!",
-            emotion="comfort",
-            animation="Bounce",
-            eyes="Eyes_Blink"
-        )
 
 if __name__ == "__main__":
     import uvicorn
-    port = int(os.getenv("PORT", 8000))
-    uvicorn.run("main:app", host="0.0.0.0", port=port, reload=True)
+
+    port = int(os.getenv("PORT", "8000"))
+    uvicorn.run("main:app", host="0.0.0.0", port=port)

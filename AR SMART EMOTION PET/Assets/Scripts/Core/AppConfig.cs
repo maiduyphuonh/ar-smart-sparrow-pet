@@ -42,7 +42,6 @@ namespace ARSmartPet.Core
             firebaseDatabaseUrl.StartsWith("https://", System.StringComparison.OrdinalIgnoreCase);
 
         public string GetHealthUrl() => $"{NormalizedBackendUrl}/health";
-        public string GetChatUrl() => $"{NormalizedBackendUrl}/api/v1/chat";
         public string GetVisionUrl() => $"{NormalizedBackendUrl}/api/v1/vision";
 
         public string GetFirebaseStatsUrl(string uid) =>

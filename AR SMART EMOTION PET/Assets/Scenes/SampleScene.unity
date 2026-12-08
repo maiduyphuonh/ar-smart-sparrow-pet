@@ -306,6 +306,7 @@ GameObject:
   - component: {fileID: 1001611187}
   - component: {fileID: 1001611186}
   - component: {fileID: 1001611185}
+  - component: {fileID: 1001611188}
   m_Layer: 0
   m_Name: AppServices
   m_TagString: Untagged
@@ -356,6 +357,28 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1001611188
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1001611184}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6ac3bc59ed2854044aba0a751d23a930, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ARSmartPet.AR.ARFoodScanner
+  arCameraManager: {fileID: 2001330171}
+  backendClient: {fileID: 1001611186}
+  firebaseClient: {fileID: 1001611185}
+  maxImageDimension: 640
+  jpgQuality: 75
+  rotatePortraitOnIOS: 1
+  scanCooldownSeconds: 1.5
+  applyStatsDirectly: 1
+  showDebugScanOverlay: 1
+  editorTestFoodTexture: {fileID: 0}
 --- !u!1 &1175085199
 GameObject:
   m_ObjectHideFlags: 0
@@ -834,6 +857,7 @@ MonoBehaviour:
   defaultScale: {x: 0.4, y: 0.4, z: 0.4}
   hidePlanesAfterPlace: 1
   autoAttachVisualHelpers: 1
+  allowTapToReposition: 0
   planeManager: {fileID: 0}
   placementReticle: {fileID: 0}
 --- !u!1660057539 &9223372036854775807

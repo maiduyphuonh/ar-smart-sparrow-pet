@@ -185,6 +185,41 @@ namespace ARSmartPet.AR
             });
         }
 
+        /// <summary>
+        /// Ném quả táo 3D bay vào mỏ chim kèm animation, biểu cảm mắt và lời thoại từ kết quả AI Vision.
+        /// Nếu táo trước đang bay thì vẫn phát phản hồi ngay để không bỏ lỡ kết quả nhận diện.
+        /// </summary>
+        public void FeedWithVisionResult(string animationName, string eyeName, string speechMessage)
+        {
+            LookAtCamera();
+            if (_feedVfx == null)
+            {
+                _feedVfx = gameObject.AddComponent<FeedAppleVFX>();
+            }
+
+            string animToPlay = string.IsNullOrWhiteSpace(animationName) ? "Eat" : animationName;
+            string eyeToShow = string.IsNullOrWhiteSpace(eyeName) ? "Eyes_Excited" : eyeName;
+            string speech = string.IsNullOrWhiteSpace(speechMessage) ? "Chíp chíp! Ngon quá đi!" : speechMessage;
+
+            SetEye(eyeToShow);
+
+            if (_feedVfx.IsFeeding)
+            {
+                PlayAnim(animToPlay, 2.5f);
+                BurstHearts(8);
+                Speak(speech, 3.5f);
+                return;
+            }
+
+            _feedVfx.TriggerFeed(() =>
+            {
+                PlayAnim(animToPlay, 2.5f);
+                SetEye(eyeToShow);
+                BurstHearts(10);
+                Speak(speech, 3.5f);
+            });
+        }
+
         public void Speak(string text, float duration = 3.5f)
         {
             if (speechBubble != null)

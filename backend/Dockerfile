@@ -1,16 +1,21 @@
-FROM python:3.10-slim
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
 
 WORKDIR /app
 
-# Cài đặt các thư viện cần thiết
+RUN useradd --create-home --uid 10001 appuser
+
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Sao chép mã nguồn backend
-COPY . .
+COPY --chown=appuser:appuser main.py ./
+COPY --chown=appuser:appuser services ./services
+COPY --chown=appuser:appuser models ./models
 
-# Expose cổng 8000
+USER appuser
+
 EXPOSE 8000
 
-# Chạy FastAPI server
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]

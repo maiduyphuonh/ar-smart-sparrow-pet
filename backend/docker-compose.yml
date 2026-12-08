@@ -1,9 +1,14 @@
 services:
   ai-backend:
     build: .
-    container_name: ar_pet_deepseek_server
+    image: ar-pet-vision-backend:latest
+    container_name: ar_pet_vision_server
     ports:
       - "8000:8000"
-    env_file:
-      - .env
-    restart: always
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import json, sys, urllib.request; data = json.loads(urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).read()); sys.exit(0 if data.get('vision_ready') is True else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
