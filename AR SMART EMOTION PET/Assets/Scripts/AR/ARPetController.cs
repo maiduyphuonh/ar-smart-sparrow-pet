@@ -1,4 +1,5 @@
 using System.Collections;
+using ARSmartPet.Pet;
 using ARSmartPet.UI;
 using UnityEngine;
 
@@ -24,7 +25,9 @@ namespace ARSmartPet.AR
         private Transform _camTransform;
         private Coroutine _shakeRoutine;
 
-        public bool IsBusy { get; private set; }
+        public bool IsBusy =>
+            (_feedVfx != null && _feedVfx.IsFeeding) ||
+            (_animMachine != null && _animMachine.IsPlayingAction);
 
         private void Awake()
         {
@@ -40,6 +43,35 @@ namespace ARSmartPet.AR
             EnsureCollider();
             EnsureHeartParticles();
             EnsureVisualDecorations();
+        }
+
+        private void OnEnable()
+        {
+            if (_animMachine != null)
+            {
+                _animMachine.OnAnimFinished += HandleAnimFinished;
+            }
+        }
+
+        private void OnDisable()
+        {
+            if (_animMachine != null)
+            {
+                _animMachine.OnAnimFinished -= HandleAnimFinished;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this)
+            {
+                Instance = null;
+            }
+        }
+
+        private void HandleAnimFinished(string finishedAction)
+        {
+            PetStats.Instance?.SyncPetIdleExpression();
         }
 
         private void EnsureVisualDecorations()
@@ -112,9 +144,9 @@ namespace ARSmartPet.AR
         /// <summary>
         /// Kích hoạt Animation thân thể (Idle_A, Eat, Jump, Bounce, Clicked, Sit...)
         /// </summary>
-        public void PlayAnim(string actionName, float holdSeconds = 2.5f)
+        public void PlayAnim(string actionName, float holdSeconds = 2.5f, bool loopAsIdle = false)
         {
-            _animMachine?.Play(actionName, holdSeconds);
+            _animMachine?.Play(actionName, holdSeconds, loopAsIdle);
         }
 
         /// <summary>
@@ -154,6 +186,7 @@ namespace ARSmartPet.AR
             SetEye("Eyes_Happy");
             BurstHearts(8);
             Speak("Chíp chíp! Thích quá bạn ơi!", 2.5f);
+            PetStats.Instance?.ApplyPetting();
         }
 
         public void BurstHearts(int count = 8)
@@ -175,6 +208,11 @@ namespace ARSmartPet.AR
                 _feedVfx = gameObject.AddComponent<FeedAppleVFX>();
             }
 
+            if (_feedVfx.IsFeeding)
+            {
+                return;
+            }
+
             SetEye("Eyes_Excited");
             _feedVfx.TriggerFeed(() =>
             {
@@ -182,14 +220,15 @@ namespace ARSmartPet.AR
                 SetEye("Eyes_Happy");
                 BurstHearts(8);
                 Speak("Chíp chíp! Táo giòn ngọt quá!", 3f);
+                PetStats.Instance?.ApplyManualFeed();
             });
         }
 
         /// <summary>
-        /// Ném quả táo 3D bay vào mỏ chim kèm animation, biểu cảm mắt và lời thoại từ kết quả AI Vision.
-        /// Nếu táo trước đang bay thì vẫn phát phản hồi ngay để không bỏ lỡ kết quả nhận diện.
+        /// Ném món ăn/đồ uống 3D bay vào mỏ chim kèm animation, biểu cảm mắt và lời thoại từ kết quả AI Vision.
+        /// Nếu món trước đang bay thì vẫn phát phản hồi ngay để không bỏ lỡ kết quả nhận diện.
         /// </summary>
-        public void FeedWithVisionResult(string animationName, string eyeName, string speechMessage)
+        public void FeedWithVisionResult(string animationName, string eyeName, string speechMessage, string foodItem = "apple")
         {
             LookAtCamera();
             if (_feedVfx == null)
@@ -211,7 +250,7 @@ namespace ARSmartPet.AR
                 return;
             }
 
-            _feedVfx.TriggerFeed(() =>
+            _feedVfx.TriggerFeed(foodItem, () =>
             {
                 PlayAnim(animToPlay, 2.5f);
                 SetEye(eyeToShow);

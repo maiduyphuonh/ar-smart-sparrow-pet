@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using ARSmartPet.Cloud;
 using ARSmartPet.Net;
+using ARSmartPet.Pet;
 using UnityEngine;
 using UnityEngine.XR.ARFoundation;
 using UnityEngine.XR.ARSubsystems;
@@ -43,11 +44,11 @@ namespace ARSmartPet.AR
         [SerializeField] private float scanCooldownSeconds = 1.5f;
 
         [Header("Tích hợp Stats & Test Nhanh (N3 — tắt khi N4 nối HUDController & PetStats)")]
-        [Tooltip("Tạm cộng trực tiếp hunger/mood/coin vào FirebaseRestClient.LatestStats cho tới khi N4 thêm PetStats.")]
-        [SerializeField] private bool applyStatsDirectly = true;
+        [Tooltip("Tạm cộng trực tiếp hunger/mood/coin vào FirebaseRestClient.LatestStats nếu chưa có PetStats.")]
+        [SerializeField] private bool applyStatsDirectly = false;
 
         [Tooltip("Hiện nút OnGUI tạm 'Quet Do An (AI)' để kiểm chứng trên iPhone ở N3 (tắt ở N4 khi có Canvas HUD).")]
-        [SerializeField] private bool showDebugScanOverlay = true;
+        [SerializeField] private bool showDebugScanOverlay = false;
 
         [Header("Fallback Test trong Unity Editor (Tùy chọn)")]
         [Tooltip("Kéo 1 ảnh đồ ăn (táo/chuối/chai nước) vào đây để test trực tiếp với Docker backend từ Unity Editor.")]
@@ -232,7 +233,7 @@ namespace ARSmartPet.AR
 
                 if (pet != null)
                 {
-                    pet.FeedWithVisionResult(response.animation, response.eyes, response.message);
+                    pet.FeedWithVisionResult(response.animation, response.eyes, response.message, itemName);
                 }
                 else
                 {
@@ -263,13 +264,19 @@ namespace ARSmartPet.AR
 
         private void SyncVisionSuccessToFirebase(VisionResponseDto response, string itemName, float confidence)
         {
+            PetStats petStats = PetStats.Instance ?? FindFirstObjectByType<PetStats>();
+            if (petStats != null)
+            {
+                petStats.ApplyVisionReward(response);
+            }
+
             if (firebaseClient == null)
             {
                 firebaseClient = FirebaseRestClient.Instance ?? FindFirstObjectByType<FirebaseRestClient>();
             }
             if (firebaseClient == null) return;
 
-            if (applyStatsDirectly)
+            if (petStats == null && applyStatsDirectly)
             {
                 FirebasePetStatsDto stats = firebaseClient.LatestStats ?? FirebasePetStatsDto.CreateDefault();
                 stats.hunger = Mathf.Clamp(stats.hunger + Mathf.Max(0, response.hunger_restore), 0, 100);

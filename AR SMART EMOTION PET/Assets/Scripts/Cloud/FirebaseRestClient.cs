@@ -27,7 +27,10 @@ namespace ARSmartPet.Cloud
         [SerializeField] private bool autoSyncOnStart = true;
 
         [Tooltip("Hiện thanh trạng thái UID & Cloud Sync ở góc dưới màn hình để kiểm chứng nhanh trên iPhone (tắt ở N5 khi có HUD chính thức).")]
-        [SerializeField] private bool showDebugStatusBanner = true;
+        [SerializeField] private bool showDebugStatusBanner = false;
+
+        public event Action<FirebasePetStatsDto, bool> OnStatsLoaded;
+        public event Action<string> OnSyncStatusChanged;
 
         public AppConfig Config => config != null ? config : (config = AppConfig.LoadOrDefault());
         public string UserId { get; private set; }
@@ -37,6 +40,8 @@ namespace ARSmartPet.Cloud
         private Coroutine _debounceSaveRoutine;
         private FirebasePetStatsDto _pendingStats;
         private Action<bool> _pendingCallback;
+        private bool _hasLocalMutationBeforeStartupLoad;
+        private bool _isStartupLoadInProgress;
 
         private void Awake()
         {
@@ -64,33 +69,45 @@ namespace ARSmartPet.Cloud
 
             if (!Config.HasFirebaseConfigured)
             {
-                LastSyncStatus = "Chua dien Firebase URL trong AppConfig.asset";
+                SetSyncStatus("Chua dien Firebase URL trong AppConfig.asset");
                 Debug.LogWarning("[FirebaseRest] Chưa cấu hình firebaseDatabaseUrl trong Assets/Resources/AppConfig.asset.");
+                OnStatsLoaded?.Invoke(LatestStats, false);
                 return;
             }
 
-            LastSyncStatus = "Dang dong bo Firebase...";
+            _isStartupLoadInProgress = true;
+            SetSyncStatus("Dang dong bo Firebase...");
             LoadStats((stats, fromCloud) =>
             {
+                _isStartupLoadInProgress = false;
+
+                // Tránh ghi đè nếu người dùng đã tương tác cục bộ trong lúc GET khởi động đang chờ phản hồi
+                if (_hasLocalMutationBeforeStartupLoad)
+                {
+                    OnStatsLoaded?.Invoke(LatestStats, false);
+                    return;
+                }
+
                 LatestStats = stats ?? FirebasePetStatsDto.CreateDefault();
                 if (!fromCloud)
                 {
                     // Bản ghi mới lần đầu -> ghi ngay lên Firebase Console để thấy users/{uid}/stats
-                    SaveStats(LatestStats, immediate: true, ok =>
+                    SaveStatsInternal(LatestStats, immediate: true, isStartupSync: true, ok =>
                     {
-                        LastSyncStatus = ok ? "Cloud OK (Created stats)" : "Offline (Local Cache)";
+                        SetSyncStatus(ok ? "Cloud OK (Created stats)" : "Offline (Local Cache)");
                     });
                 }
                 else
                 {
                     // Cập nhật timestamp mở app để thấy nhảy số realtime trên Firebase Console
                     LatestStats.updatedAt = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ");
-                    SaveStats(LatestStats, immediate: true, ok =>
+                    SaveStatsInternal(LatestStats, immediate: true, isStartupSync: true, ok =>
                     {
-                        LastSyncStatus = ok ? "Cloud OK (Loaded & Synced)" : "Offline (Local Cache)";
+                        SetSyncStatus(ok ? "Cloud OK (Loaded & Synced)" : "Offline (Local Cache)");
                     });
                 }
 
+                OnStatsLoaded?.Invoke(LatestStats, fromCloud);
                 LogEvent("session_start", Application.platform.ToString());
             });
         }
@@ -110,7 +127,17 @@ namespace ARSmartPet.Cloud
         /// </summary>
         public void SaveStats(FirebasePetStatsDto stats, bool immediate = false, Action<bool> onComplete = null)
         {
+            SaveStatsInternal(stats, immediate, isStartupSync: false, onComplete);
+        }
+
+        private void SaveStatsInternal(FirebasePetStatsDto stats, bool immediate, bool isStartupSync, Action<bool> onComplete)
+        {
             if (stats == null) return;
+
+            if (!isStartupSync && _isStartupLoadInProgress)
+            {
+                _hasLocalMutationBeforeStartupLoad = true;
+            }
 
             stats.updatedAt = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ");
             LatestStats = stats;
@@ -118,7 +145,7 @@ namespace ARSmartPet.Cloud
 
             if (!Config.HasFirebaseConfigured)
             {
-                LastSyncStatus = "Local Cache (No Firebase URL)";
+                SetSyncStatus("Local Cache (No Firebase URL)");
                 onComplete?.Invoke(false);
                 return;
             }
@@ -220,7 +247,7 @@ namespace ARSmartPet.Cloud
                 else
                 {
                     Debug.LogWarning($"[FirebaseRest] GET stats thất bại ({url}): {req.error}");
-                    LastSyncStatus = $"GET Error: {req.error}";
+                    SetSyncStatus($"GET Error: {req.error}");
                     onComplete?.Invoke(fallback, false);
                 }
             }
@@ -242,13 +269,13 @@ namespace ARSmartPet.Cloud
 
                 if (req.result == UnityWebRequest.Result.Success)
                 {
-                    LastSyncStatus = $"Cloud OK ({DateTime.Now:HH:mm:ss})";
+                    SetSyncStatus($"Cloud OK ({DateTime.Now:HH:mm:ss})");
                     Debug.Log($"[FirebaseRest] PUT stats OK -> {url} | {jsonBody}");
                     onComplete?.Invoke(true);
                 }
                 else
                 {
-                    LastSyncStatus = $"PUT Error: {req.responseCode}";
+                    SetSyncStatus($"PUT Error: {req.responseCode}");
                     Debug.LogWarning($"[FirebaseRest] PUT stats thất bại ({url}): {req.error} | {req.downloadHandler.text}");
                     onComplete?.Invoke(false);
                 }
@@ -320,6 +347,12 @@ namespace ARSmartPet.Cloud
             if (stats == null) return;
             PlayerPrefs.SetString(PrefStatsCacheKey, JsonUtility.ToJson(stats));
             PlayerPrefs.Save();
+        }
+
+        private void SetSyncStatus(string status)
+        {
+            LastSyncStatus = status;
+            OnSyncStatusChanged?.Invoke(status);
         }
 
         private void OnDisable()
