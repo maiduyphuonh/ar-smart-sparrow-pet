@@ -3,6 +3,7 @@ using System.IO;
 using ARSmartPet.AR;
 using ARSmartPet.Cloud;
 using ARSmartPet.Core;
+using ARSmartPet.MiniGame;
 using ARSmartPet.Net;
 using ARSmartPet.Pet;
 using ARSmartPet.UI;
@@ -118,6 +119,47 @@ namespace ARSmartPet.Editor
             Debug.Log("[ARSmartPet] ExecuteBatchN4Setup hoàn tất và đã lưu SampleScene.unity + EditorBuildSettings.");
         }
 
+        [MenuItem("ARSmartPet/5. Setup N5 MiniGame & Clean Legacy")]
+        public static void SetupN5MiniGameAndCleanLegacy()
+        {
+            SetupN4HudAndStatsInScene();
+            Selection.activeObject = null;
+
+            PetStats petStats = Object.FindFirstObjectByType<PetStats>();
+            HUDController hud = Object.FindFirstObjectByType<HUDController>();
+            ARPlacementController placer = Object.FindFirstObjectByType<ARPlacementController>();
+
+            CatchFruitOverlayUI miniGame = BuildMiniGameCanvas(hud, petStats, placer);
+            DeleteLegacyScriptsIfPresent();
+
+            EditorSceneManager.MarkSceneDirty(miniGame.gameObject.scene);
+            if (!Application.isBatchMode && miniGame != null)
+            {
+                GameObject mgObj = miniGame.gameObject;
+                EditorApplication.delayCall += () =>
+                {
+                    if (mgObj != null)
+                    {
+                        Selection.activeGameObject = mgObj;
+                    }
+                };
+            }
+
+            Debug.Log("[ARSmartPet] Đã hoàn tất Setup N5 (MiniGameCanvas Overlay) & dọn script thừa N6!");
+        }
+
+        public static void ExecuteBatchN5Setup()
+        {
+            const string scenePath = "Assets/Scenes/SampleScene.unity";
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            SetupN5MiniGameAndCleanLegacy();
+            EnsureSceneInBuildSettings(scenePath);
+            EditorSceneManager.SaveOpenScenes();
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            Debug.Log("[ARSmartPet] ExecuteBatchN5Setup hoàn tất và đã lưu SampleScene.unity.");
+        }
+
         private static void EnsureSceneInBuildSettings(string scenePath)
         {
             EditorBuildSettingsScene[] existing = EditorBuildSettings.scenes;
@@ -222,12 +264,17 @@ namespace ARSmartPet.Editor
                 Undo.DestroyObjectImmediate(chatObj);
             }
 
-            ChatPanelUI[] remaining = Object.FindObjectsByType<ChatPanelUI>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-            for (int i = 0; i < remaining.Length; i++)
+            MonoBehaviour[] allBehaviours = Object.FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            for (int i = 0; i < allBehaviours.Length; i++)
             {
-                if (remaining[i] == null) continue;
-                AssignBool(remaining[i], "showQuickTestOverlay", false);
-                remaining[i].enabled = false;
+                MonoBehaviour mb = allBehaviours[i];
+                if (mb == null) continue;
+                string typeName = mb.GetType().Name;
+                if (typeName == "ChatPanelUI" || typeName == "PetChatController" || typeName == "ARPlaceTest")
+                {
+                    AssignBool(mb, "showQuickTestOverlay", false);
+                    mb.enabled = false;
+                }
             }
         }
 
@@ -447,6 +494,198 @@ namespace ARSmartPet.Editor
             AssignObjectRef(hud, "miniGameButton", miniGameBtn);
 
             return hud;
+        }
+
+        private static CatchFruitOverlayUI BuildMiniGameCanvas(
+            HUDController hud,
+            PetStats petStats,
+            ARPlacementController placer)
+        {
+            GameObject existing = GameObject.Find("MiniGameCanvas");
+            if (existing != null)
+            {
+                Undo.DestroyObjectImmediate(existing);
+            }
+
+            Font builtinFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+
+            GameObject canvasObj = new GameObject("MiniGameCanvas");
+            Undo.RegisterCreatedObjectUndo(canvasObj, "Create MiniGameCanvas");
+
+            Canvas canvas = canvasObj.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 20;
+
+            CanvasScaler scaler = canvasObj.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1080f, 1920f);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+            scaler.matchWidthOrHeight = 0f;
+
+            canvasObj.AddComponent<GraphicRaycaster>();
+            CatchFruitOverlayUI miniGame = canvasObj.AddComponent<CatchFruitOverlayUI>();
+
+            // PanelRoot nằm trong Canvas để CatchFruitOverlayUI luôn active & nhận event mở từ HUDController
+            GameObject panelRoot = CreatePanel("PanelRoot", canvasObj.transform, new Color(0.05f, 0.08f, 0.14f, 0.88f), raycastTarget: true);
+            StretchFull(panelRoot.GetComponent<RectTransform>());
+
+            GameObject safeObj = CreateUiObject("SafeArea", panelRoot.transform);
+            RectTransform safeRect = safeObj.GetComponent<RectTransform>();
+            StretchFull(safeRect);
+
+            // Header trên cùng
+            GameObject headerObj = CreatePanel("MiniGameHeader", safeObj.transform, new Color(0.10f, 0.14f, 0.22f, 0.94f), raycastTarget: true);
+            RectTransform headerRect = headerObj.GetComponent<RectTransform>();
+            headerRect.anchorMin = new Vector2(0f, 1f);
+            headerRect.anchorMax = new Vector2(1f, 1f);
+            headerRect.pivot = new Vector2(0.5f, 1f);
+            headerRect.anchoredPosition = new Vector2(0f, -16f);
+            headerRect.sizeDelta = new Vector2(-40f, 136f);
+
+            Text timerText = CreateLabel("TimerText", headerObj.transform, "Thời gian: 30s", 30, TextAnchor.MiddleLeft, builtinFont);
+            timerText.fontStyle = FontStyle.Bold;
+            timerText.color = new Color(1f, 0.84f, 0.30f, 1f);
+            RectTransform timerRect = timerText.rectTransform;
+            timerRect.anchorMin = new Vector2(0f, 0.5f);
+            timerRect.anchorMax = new Vector2(0.45f, 1f);
+            timerRect.offsetMin = new Vector2(24f, 4f);
+            timerRect.offsetMax = new Vector2(0f, -8f);
+
+            Text scoreText = CreateLabel("ScoreText", headerObj.transform, "Hứng được: 0", 28, TextAnchor.MiddleLeft, builtinFont);
+            RectTransform scoreRect = scoreText.rectTransform;
+            scoreRect.anchorMin = new Vector2(0f, 0f);
+            scoreRect.anchorMax = new Vector2(0.42f, 0.5f);
+            scoreRect.offsetMin = new Vector2(24f, 8f);
+            scoreRect.offsetMax = new Vector2(0f, -2f);
+
+            Text rewardText = CreateLabel("RewardText", headerObj.transform, "+0 Xu  |  +0 Vui", 26, TextAnchor.MiddleCenter, builtinFont);
+            rewardText.color = new Color(0.32f, 0.92f, 0.62f, 1f);
+            RectTransform rewardRect = rewardText.rectTransform;
+            rewardRect.anchorMin = new Vector2(0.40f, 0f);
+            rewardRect.anchorMax = new Vector2(0.76f, 1f);
+            rewardRect.offsetMin = new Vector2(8f, 8f);
+            rewardRect.offsetMax = new Vector2(-8f, -8f);
+
+            Button closeBtn = CreateButton("BtnCloseMiniGame", headerObj.transform, "Đóng", new Color(0.78f, 0.28f, 0.32f, 1f), 26, builtinFont, out _);
+            RectTransform closeRect = closeBtn.GetComponent<RectTransform>();
+            closeRect.anchorMin = new Vector2(1f, 0.5f);
+            closeRect.anchorMax = new Vector2(1f, 0.5f);
+            closeRect.pivot = new Vector2(1f, 0.5f);
+            closeRect.anchoredPosition = new Vector2(-20f, 0f);
+            closeRect.sizeDelta = new Vector2(160f, 68f);
+
+            // Vùng chơi chính ở giữa
+            GameObject playAreaObj = CreatePanel("PlayArea", safeObj.transform, new Color(0f, 0f, 0f, 0.01f), raycastTarget: true);
+            RectTransform playAreaRect = playAreaObj.GetComponent<RectTransform>();
+            playAreaRect.anchorMin = Vector2.zero;
+            playAreaRect.anchorMax = Vector2.one;
+            playAreaRect.offsetMin = new Vector2(20f, 24f);
+            playAreaRect.offsetMax = new Vector2(-20f, -168f);
+            playAreaObj.AddComponent<RectMask2D>();
+
+            Text hintLabel = CreateLabel("DragHintText", playAreaObj.transform, "Kéo ngang để hứng trái cây!", 24, TextAnchor.LowerCenter, builtinFont);
+            hintLabel.color = new Color(1f, 1f, 1f, 0.55f);
+            RectTransform hintRect = hintLabel.rectTransform;
+            hintRect.anchorMin = new Vector2(0f, 0f);
+            hintRect.anchorMax = new Vector2(1f, 0f);
+            hintRect.pivot = new Vector2(0.5f, 0f);
+            hintRect.anchoredPosition = new Vector2(0f, 18f);
+            hintRect.sizeDelta = new Vector2(0f, 44f);
+
+            // Giỏ hứng trái cây
+            GameObject basketObj = CreatePanel("Basket", playAreaObj.transform, new Color(0.84f, 0.54f, 0.22f, 1f), raycastTarget: false);
+            RectTransform basketRect = basketObj.GetComponent<RectTransform>();
+            basketRect.anchorMin = new Vector2(0.5f, 0f);
+            basketRect.anchorMax = new Vector2(0.5f, 0f);
+            basketRect.pivot = new Vector2(0.5f, 0.5f);
+            basketRect.anchoredPosition = new Vector2(0f, 140f);
+            basketRect.sizeDelta = new Vector2(230f, 76f);
+
+            GameObject rimObj = CreatePanel("BasketRim", basketObj.transform, new Color(0.98f, 0.80f, 0.34f, 1f), raycastTarget: false);
+            RectTransform rimRect = rimObj.GetComponent<RectTransform>();
+            rimRect.anchorMin = new Vector2(0f, 1f);
+            rimRect.anchorMax = new Vector2(1f, 1f);
+            rimRect.pivot = new Vector2(0.5f, 1f);
+            rimRect.anchoredPosition = Vector2.zero;
+            rimRect.sizeDelta = new Vector2(16f, 18f);
+
+            Text basketLabel = CreateLabel("BasketLabel", basketObj.transform, "Giỏ Pip", 26, TextAnchor.MiddleCenter, builtinFont);
+            basketLabel.fontStyle = FontStyle.Bold;
+            StretchFull(basketLabel.rectTransform);
+
+            // Bảng tổng kết cuối ván
+            GameObject resultPanel = CreatePanel("ResultPanel", safeObj.transform, new Color(0.08f, 0.12f, 0.20f, 0.96f), raycastTarget: true);
+            RectTransform resultRect = resultPanel.GetComponent<RectTransform>();
+            resultRect.anchorMin = new Vector2(0.5f, 0.5f);
+            resultRect.anchorMax = new Vector2(0.5f, 0.5f);
+            resultRect.pivot = new Vector2(0.5f, 0.5f);
+            resultRect.anchoredPosition = Vector2.zero;
+            resultRect.sizeDelta = new Vector2(780f, 520f);
+
+            Text resultSummary = CreateLabel("ResultSummaryText", resultPanel.transform, "Hoàn thành!", 34, TextAnchor.MiddleCenter, builtinFont);
+            resultSummary.fontStyle = FontStyle.Bold;
+            RectTransform summaryRect = resultSummary.rectTransform;
+            summaryRect.anchorMin = new Vector2(0f, 0.38f);
+            summaryRect.anchorMax = new Vector2(1f, 0.94f);
+            summaryRect.offsetMin = new Vector2(36f, 12f);
+            summaryRect.offsetMax = new Vector2(-36f, -20f);
+
+            GameObject resultBtnRow = CreateUiObject("ResultButtons", resultPanel.transform);
+            RectTransform btnRowRect = resultBtnRow.GetComponent<RectTransform>();
+            btnRowRect.anchorMin = new Vector2(0f, 0f);
+            btnRowRect.anchorMax = new Vector2(1f, 0.34f);
+            btnRowRect.offsetMin = new Vector2(36f, 32f);
+            btnRowRect.offsetMax = new Vector2(-36f, -12f);
+
+            HorizontalLayoutGroup btnLayout = resultBtnRow.AddComponent<HorizontalLayoutGroup>();
+            btnLayout.spacing = 24f;
+            btnLayout.childControlWidth = true;
+            btnLayout.childControlHeight = true;
+            btnLayout.childForceExpandWidth = true;
+            btnLayout.childForceExpandHeight = true;
+
+            Button playAgainBtn = CreateButton("BtnPlayAgain", resultBtnRow.transform, "Chơi Lại", new Color(0.18f, 0.68f, 0.48f, 1f), 30, builtinFont, out _);
+            Button backToArBtn = CreateButton("BtnBackToAR", resultBtnRow.transform, "Quay Lại AR", new Color(0.24f, 0.56f, 0.90f, 1f), 30, builtinFont, out _);
+
+            resultPanel.SetActive(false);
+            panelRoot.SetActive(false);
+
+            AssignObjectRef(miniGame, "hudController", hud);
+            AssignObjectRef(miniGame, "petStats", petStats);
+            AssignObjectRef(miniGame, "placementController", placer);
+            AssignObjectRef(miniGame, "panelRoot", panelRoot);
+            AssignObjectRef(miniGame, "safeAreaRoot", safeRect);
+            AssignObjectRef(miniGame, "playAreaRect", playAreaRect);
+            AssignObjectRef(miniGame, "basketRect", basketRect);
+            AssignObjectRef(miniGame, "timerText", timerText);
+            AssignObjectRef(miniGame, "scoreText", scoreText);
+            AssignObjectRef(miniGame, "rewardText", rewardText);
+            AssignObjectRef(miniGame, "closeHeaderButton", closeBtn);
+            AssignObjectRef(miniGame, "resultPanel", resultPanel);
+            AssignObjectRef(miniGame, "resultSummaryText", resultSummary);
+            AssignObjectRef(miniGame, "playAgainButton", playAgainBtn);
+            AssignObjectRef(miniGame, "backToArButton", backToArBtn);
+
+            return miniGame;
+        }
+
+        private static void DeleteLegacyScriptsIfPresent()
+        {
+            string[] legacyPaths =
+            {
+                "Assets/Scripts/UI/ChatPanelUI.cs",
+                "Assets/PetChatController.cs",
+                "Assets/ARPlaceTest.cs"
+            };
+
+            for (int i = 0; i < legacyPaths.Length; i++)
+            {
+                if (AssetDatabase.LoadAssetAtPath<MonoScript>(legacyPaths[i]) != null || File.Exists(legacyPaths[i]))
+                {
+                    bool deleted = AssetDatabase.DeleteAsset(legacyPaths[i]);
+                    Debug.Log($"[ARSmartPet] Dọn script cũ '{legacyPaths[i]}': {(deleted ? "ĐÃ XOÁ" : "THẤT BẠI")}");
+                }
+            }
         }
 
         private static GameObject CreateUiObject(string name, Transform parent)
