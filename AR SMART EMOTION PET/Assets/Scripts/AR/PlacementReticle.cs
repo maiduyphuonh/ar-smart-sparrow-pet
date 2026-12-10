@@ -85,13 +85,25 @@ namespace ARSmartPet.AR
             if (!_isActive || raycastManager == null || _visualRoot == null) return;
 
             Vector2 center = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
-            if (raycastManager.Raycast(center, _hits, TrackableType.Planes))
+            bool hitPlane = raycastManager.Raycast(center, _hits, TrackableType.PlaneWithinPolygon)
+                         || raycastManager.Raycast(center, _hits, TrackableType.PlaneWithinInfinity);
+            if (hitPlane && _hits.Count > 0)
             {
                 CurrentPose = _hits[0].pose;
                 HasValidPose = true;
 
                 _visualRoot.SetActive(true);
                 _visualRoot.transform.SetPositionAndRotation(CurrentPose.position, CurrentPose.rotation);
+
+                // Đổi sắc nhẹ để nhận biết mặt phẳng dọc (tường) so với mặt phẳng ngang (bàn)
+                if (_ringRenderer != null)
+                {
+                    bool isVertical = Mathf.Abs(Vector3.Dot(CurrentPose.up, Vector3.up)) < 0.5f;
+                    Color c = isVertical ? new Color(0.42f, 0.76f, 1f, 0.92f) : reticleColor;
+                    _ringRenderer.startColor = c;
+                    _ringRenderer.endColor = c;
+                    if (_ringRenderer.material != null) _ringRenderer.material.color = c;
+                }
 
                 // Nhịp thở nhẹ để người dùng biết đang quét đúng mặt phẳng
                 float pulse = 1f + Mathf.Sin(Time.time * 4f) * 0.08f;

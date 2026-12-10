@@ -3,6 +3,7 @@ using System.Collections;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using ARSmartPet.Cloud;
+using ARSmartPet.Core;
 using ARSmartPet.Net;
 using ARSmartPet.Pet;
 using UnityEngine;
@@ -166,6 +167,7 @@ namespace ARSmartPet.AR
             _requestDispatched = false;
             _scanStartedTime = Time.unscaledTime;
             SetStatus("AI Vision: Dang chup & phan tich...");
+            PetAudioManager.EnsureInstance().PlayCameraShutter();
 
             if (_scanCoroutine != null)
             {
@@ -217,6 +219,7 @@ namespace ARSmartPet.AR
             if (response == null)
             {
                 SetStatus("AI Vision: Loi phan hoi may chu");
+                PetAudioManager.Instance?.PlayWarn();
                 return;
             }
 
@@ -224,6 +227,7 @@ namespace ARSmartPet.AR
 
             if (response.found)
             {
+                PetAudioManager.Instance?.PlaySuccessChime();
                 string itemName = string.IsNullOrWhiteSpace(response.food_item) ? "food" : response.food_item.Trim();
                 float clampedConf = Mathf.Clamp01(response.confidence);
                 int percent = Mathf.RoundToInt(clampedConf * 100f);
@@ -244,6 +248,7 @@ namespace ARSmartPet.AR
             }
             else
             {
+                PetAudioManager.Instance?.PlayWarn();
                 SetStatus("AI: Chua thay do an (thu dua gan hon / Cho An)");
                 Debug.Log($"[ARFoodScanner] Không phát hiện đồ ăn hoặc fallback offline: {response.message}");
 

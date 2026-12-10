@@ -1,0 +1,691 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T5]{fontenc}
+\usepackage[vietnamese]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{geometry}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{float}
+\usepackage{lastpage}
+\usepackage{eso-pic}
+\usepackage{hyperref}
+
+\geometry{
+    a4paper,
+    top=2.5cm,
+    bottom=2.5cm,
+    left=2.2cm,
+    right=2.0cm,
+    headheight=28pt,
+    headsep=14pt
+}
+
+\definecolor{PrimaryBlue}{HTML}{1B3C88}
+\definecolor{CodeBg}{HTML}{F5F4EE}
+\definecolor{CodeBorder}{HTML}{888878}
+\definecolor{CodeGreen}{HTML}{2A7A2E}
+\definecolor{CodeGray}{HTML}{666666}
+\definecolor{TodoAmber}{HTML}{B45309}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=PrimaryBlue,
+    urlcolor=PrimaryBlue,
+    citecolor=PrimaryBlue,
+    pdftitle={AR Smart Sparrow Pet - Bao cao Do an},
+    pdfauthor={Mai Duy Phuong - 23711461}
+}
+
+% Dinh dang khung Source Code giong tai lieu tham khao
+\lstset{
+    backgroundcolor=\color{CodeBg},
+    basicstyle=\ttfamily\footnotesize,
+    breaklines=true,
+    captionpos=b,
+    commentstyle=\color{CodeGreen},
+    keywordstyle=\color{PrimaryBlue}\bfseries,
+    stringstyle=\color{red!60!black},
+    numberstyle=\tiny\color{CodeGray},
+    numbers=left,
+    numbersep=8pt,
+    frame=tb,
+    rulecolor=\color{CodeBorder},
+    framerule=0.8pt,
+    tabsize=4,
+    showstringspaces=false,
+    columns=flexible
+}
+
+% Header & Footer chuan IUH
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{%
+    \begin{tabular}{@{}m{2.4cm}l@{}}
+        \IfFileExists{logo.png}{\includegraphics[height=0.75cm]{logo.png}}{\fbox{\scriptsize LOGO}} &
+        \begin{tabular}{@{}l@{}}
+            {\small\textcolor{PrimaryBlue}{\textbf{TRƯỜNG ĐẠI HỌC CÔNG NGHIỆP TP. HỒ CHÍ MINH}}} \\
+            {\footnotesize\textcolor{PrimaryBlue}{KHOA CÔNG NGHỆ THÔNG TIN}}
+        \end{tabular}
+    \end{tabular}%
+}
+\renewcommand{\headrulewidth}{0.8pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{PrimaryBlue}\leaders\hrule height \headrulewidth\hfill}}
+
+\fancyfoot[L]{\footnotesize Đồ án môn Công nghệ mới trong phát triển ứng dụng (Unity)}
+\fancyfoot[R]{\footnotesize Trang \thepage/\pageref{LastPage}}
+\renewcommand{\footrulewidth}{0.6pt}
+
+\newcommand{\todo}[1]{\textcolor{TodoAmber}{\textbf{[CHỜ CẬP NHẬT: #1]}}}
+\newcommand{\placeholderbox}[2][4.8cm]{%
+    \begin{figure}[H]
+        \centering
+        \fbox{\parbox[c][#1]{0.86\textwidth}{\centering\vspace{0.5em}\textcolor{TodoAmber}{\textbf{[CHỜ CHÈN HÌNH ẢNH]}}\\[0.4em]{\small #2}}}
+        \caption{#2}
+    \end{figure}
+}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\begin{document}
+
+% ==============================================================================
+% TRANG BIA CHUAN IUH
+% ==============================================================================
+\begin{titlepage}
+    \thispagestyle{empty}
+    \IfFileExists{cover_border.png}{%
+        \AddToShipoutPictureBG*{%
+            \AtPageLowerLeft{\includegraphics[width=\paperwidth,height=\paperheight]{cover_border.png}}%
+        }%
+    }{}
+    \centering
+    \vspace*{0.4cm}
+    {\large\textbf{BỘ CÔNG THƯƠNG}} \\
+    {\large\bfseries TRƯỜNG ĐẠI HỌC CÔNG NGHIỆP TP. HỒ CHÍ MINH} \\
+    {\large\bfseries KHOA CÔNG NGHỆ THÔNG TIN} \\
+    {\normalsize ---$\star$---}
+
+    \vspace{0.8cm}
+    \IfFileExists{logo.png}{%
+        \includegraphics[height=2.2cm]{logo.png}
+    }{%
+        \fbox{\parbox[c][2.2cm]{3.2cm}{\centering\small [Chèn file\\logo.png]}}
+    }
+
+    \vspace{0.9cm}
+    {\Large\bfseries\textcolor{PrimaryBlue}{BÁO CÁO ĐỒ ÁN MÔN HỌC}} \\[0.25cm]
+    {\large\bfseries\textcolor{PrimaryBlue}{MÔN HỌC: CÔNG NGHỆ MỚI TRONG PHÁT TRIỂN ỨNG DỤNG (UNITY)}}
+
+    \vspace{0.5cm}
+    \textcolor{PrimaryBlue}{\rule{0.88\textwidth}{1.2pt}}
+    \vspace{0.35cm}
+
+    {\LARGE\bfseries\textcolor{PrimaryBlue}{ĐỀ TÀI: AR SMART SPARROW PET}} \\[0.35cm]
+    {\large\bfseries\textcolor{PrimaryBlue}{Ứng dụng Nuôi Thú Cưng Thực Tế Tăng Cường Trên iOS\\Tích Hợp Nhận Diện Thức Ăn YOLOv8n ONNX, Mini-Game 2D/2.5D\\Và Đồng Bộ Firebase Realtime Database}}
+
+    \vspace{0.35cm}
+    \textcolor{PrimaryBlue}{\rule{0.88\textwidth}{1.2pt}}
+
+    \vspace{0.9cm}
+    \begin{tabular}{@{}rl@{}}
+        \textbf{\textcolor{PrimaryBlue}{Trình độ đào tạo:}} & Đại học Chính quy \\
+        \textbf{\textcolor{PrimaryBlue}{Ngành đào tạo:}} & Khoa học máy tính (Mã ngành: 7480101) \\
+        \textbf{\textcolor{PrimaryBlue}{Khóa đào tạo:}} & Khóa 19 (2023 -- 2027) \quad|\quad \textbf{Năm học:} 2026 -- 2027 \quad|\quad \textbf{Học kỳ:} I \\
+        \textbf{\textcolor{PrimaryBlue}{Lớp:}} & \texttt{DHKHMT19BTT} \\
+        \textbf{\textcolor{PrimaryBlue}{GVHD:}} & [Họ và tên Giảng viên hướng dẫn] \\
+        \textbf{\textcolor{PrimaryBlue}{SV thực hiện:}} & \textbf{Mai Duy Phương} -- MSSV: \textbf{23711461} \\
+        \textbf{\textcolor{PrimaryBlue}{Thiết bị thử nghiệm:}} & iPhone (\texttt{Dphuong}, iOS Portrait) \& macOS \\
+        \textbf{\textcolor{PrimaryBlue}{Mã nguồn:}} & \texttt{github.com/maiduyphuonh/ar-smart-sparrow-pet} \\
+    \end{tabular}
+
+    \vfill
+    {\normalsize\bfseries THÀNH PHỐ HỒ CHÍ MINH, THÁNG 12 NĂM 2026}
+    \vspace*{0.4cm}
+\end{titlepage}
+
+% ==============================================================================
+% NHAN XET CUA GIANG VIEN HUONG DAN
+% ==============================================================================
+\newpage
+\thispagestyle{empty}
+\begin{center}
+    {\Large\bfseries\textcolor{PrimaryBlue}{NHẬN XÉT CỦA GIẢNG VIÊN HƯỚNG DẪN}}
+\end{center}
+\vspace{0.6cm}
+\noindent\dotfill \\[0.45cm]
+\noindent\dotfill \\[0.45cm]
+\noindent\dotfill \\[0.45cm]
+\noindent\dotfill \\[0.45cm]
+\noindent\dotfill \\[0.45cm]
+\noindent\dotfill \\[0.45cm]
+\noindent\dotfill \\[0.45cm]
+\noindent\dotfill \\[0.45cm]
+\noindent\dotfill \\[0.45cm]
+\noindent\dotfill \\[1.2cm]
+
+\begin{flushright}
+    \textit{TP. Hồ Chí Minh, ngày ...... tháng ...... năm 2026} \\
+    \textbf{Giảng viên hướng dẫn} \\
+    \textit{(Ký và ghi rõ họ tên)}
+\end{flushright}
+
+% ==============================================================================
+% LOI CAM ON & TOM TAT
+% ==============================================================================
+\newpage
+\section*{Lời cảm ơn}
+\addcontentsline{toc}{section}{Lời cảm ơn}
+Lời đầu tiên, em xin bày tỏ lòng biết ơn chân thành tới Giảng viên hướng dẫn môn \textbf{Công nghệ mới trong phát triển ứng dụng (Unity)} cùng quý thầy cô Khoa Công nghệ Thông tin, Trường Đại học Công nghiệp TP. Hồ Chí Minh đã trang bị nền tảng kiến thức về lập trình ứng dụng di động, đồ họa thời gian thực, thị giác máy tính và phương pháp triển khai hệ thống thực tế.
+
+Trong quá trình thực hiện đề tài \textbf{AR Smart Sparrow Pet}, em đã tích hợp và tham khảo các công nghệ mã nguồn mở từ Unity Technologies (URP, AR Foundation), Apple ARKit, Ultralytics YOLOv8n (ONNX Runtime), FastAPI, Docker và Google Firebase Realtime Database. Em xin trân trọng cảm ơn cộng đồng mã nguồn mở đã chia sẻ các công cụ và tài liệu kỹ thuật quý báu.
+
+Dù đã nỗ lực hoàn thiện sản phẩm chạy thực tế trên thiết bị iPhone và kiểm thử toàn bộ luồng từ AR đến AI Backend và Cloud, báo cáo vẫn khó tránh khỏi những thiếu sót; em rất mong nhận được ý kiến đóng góp của Thầy/Cô để tiếp tục hoàn thiện hơn.
+
+\section*{Tóm tắt}
+\addcontentsline{toc}{section}{Tóm tắt}
+Đề tài xây dựng ứng dụng di động nuôi thú cưng chim sẻ 3D thực tế tăng cường (\textbf{AR Smart Sparrow Pet -- Pip}) hoạt động theo hướng màn hình dọc (Portrait) trên iPhone thật. Hệ thống kết hợp đồng bộ 5 trụ cột công nghệ: (1) đồ họa Unity 2D/3D trên URP với shader bắt bóng trong suốt \texttt{URPShadowCatcher}, sân chơi 3D \texttt{ARTablePlayground}, âm thanh tổng hợp PCM (\texttt{PetAudioManager}), giao diện bo góc với 14 Icon SDF (\texttt{ProceduralUISprites}) và 2 Mini-game 2D/2.5D Overlay (\textit{Chim Chạy Nhảy Endless Runner} và \textit{Săn Sâu Hốc Cây 3x3}); (2) nhận diện mặt phẳng và ước lượng ánh sáng ARKit kết hợp mô hình Deep Learning \texttt{YOLOv8n ONNX} nhận diện 7 nhóm đồ ăn/đồ uống thật; (3) triển khai trực tiếp trên iPhone qua Xcode; (4) đồng bộ trạng thái và sự kiện thời gian thực qua \texttt{Firebase Realtime Database REST API} kèm cache \texttt{PlayerPrefs}; và (5) đóng gói AI Backend thành Docker slim image dung lượng \textbf{375 MB}.
+
+% ==============================================================================
+% MUC LUC
+% ==============================================================================
+\newpage
+\tableofcontents
+\newpage
+
+% ==============================================================================
+% 1. DONG CO NGHIEN CUU
+% ==============================================================================
+\section{Động cơ nghiên cứu}
+
+Trong những năm gần đây, Thực tế tăng cường (Augmented Reality -- AR) trên thiết bị di động đã chuyển dịch mạnh mẽ từ các hiệu ứng giải trí đơn lẻ sang những ứng dụng tương tác gắn liền với không gian vật lý xung quanh người dùng. Nhờ các nền tảng như Apple ARKit kết hợp cùng bộ công cụ đồ họa thời gian thực của Unity, nhân vật 3D có thể bám trụ chính xác trên mặt bàn, thích nghi với ánh sáng môi trường thực tế và tạo bóng đổ tự nhiên ngay trong không gian phòng học hoặc nơi làm việc.
+
+Bên cạnh đó, các mô hình thị giác máy tính gọn nhẹ (như dòng YOLO phiên bản Nano xuất sang định dạng ONNX) cho phép triển khai nhận diện vật thể thật ngoài đời với độ trễ thấp chỉ bằng CPU trong container Docker, không cần phụ thuộc phần cứng GPU đắt đỏ hay các dịch vụ API trả phí bên ngoài. Sự kết hợp giữa thú cưng ảo AR, nhận diện thức ăn thật qua camera điện thoại và lưu trữ trạng thái đám mây tạo ra một vòng lặp tương tác tự nhiên: người dùng quét món ăn thật trên bàn để nuôi thú cưng 3D trong không gian AR.
+
+Xuất phát từ định hướng đó, đề tài \textbf{AR Smart Sparrow Pet (Pip)} được xây dựng nhằm kết hợp đồng bộ 5 trụ cột công nghệ trọng tâm của môn học: lập trình game Unity 2D/3D (URP), ARKit \& Deep Learning (\texttt{YOLOv8n ONNX}), triển khai thực tế trên iPhone (Mobile Deployment), lưu trữ đám mây thời gian thực (\texttt{Firebase Realtime Database REST}) và đóng gói backend bằng \texttt{Docker}.
+
+% ==============================================================================
+% 2. MUC TIEU
+% ==============================================================================
+\section{Mục tiêu}
+
+\subsection{Mục tiêu tổng quát}
+Xây dựng hoàn chỉnh ứng dụng di động nuôi thú cưng chim sẻ 3D thực tế tăng cường (\textbf{Pip}) chạy ổn định theo hướng màn hình dọc (Portrait) trên iPhone thật, bảo đảm tính tự chủ cao (backend không phụ thuộc API key bên thứ ba), có cơ chế fallback an toàn khi mất mạng và đáp ứng đầy đủ 5 tiêu chí chấm điểm của đồ án.
+
+\subsection{Bản đồ tiêu chí đánh giá (100/100 điểm)}
+
+\begin{table}[H]
+\centering
+\caption{Đối chiếu các tiêu chí chấm điểm với tính năng hệ thống}
+\begin{tabularx}{\textwidth}{@{}p{3.5cm}cX@{}}
+\toprule
+\textbf{Tiêu chí} & \textbf{Trọng số} & \textbf{Tính năng minh chứng khi bảo vệ} \\
+\midrule
+1. Unity 2D \& 3D & 20 điểm &
+\textbf{3D:} Chú chim \texttt{Sparrow} (18 animation Layer 0, 21 shapekey mắt Layer 1), Contact Shadow + \texttt{URPShadowCatcher} đổ bóng thật, vòng hào quang \texttt{PetAuraRing}, Sân chơi 3D trên bàn \texttt{ARTablePlayground} (Cây Táo, Bọ, Bóng, Đom đóm), 7 món ăn 3D bay Bezier (\texttt{FeedAppleVFX}), âm thanh tổng hợp PCM (\texttt{PetAudioManager}). \textbf{2D:} HUD bo góc + Icon SDF (\texttt{ProceduralUISprites}), khay ném vật, và 2 Mini-game trên Canvas Overlay (Chim Chạy Nhảy 2.5D Runner \& Săn Sâu Hốc Cây 3x3) có \texttt{PausePanel}. \\
+\addlinespace
+2. AR \& Deep Learning & 20 điểm &
+\textbf{AR:} Camera thật ARKit (\texttt{ARBackgroundRendererFeature}), quét mặt phẳng bàn, hồng tâm \texttt{PlacementReticle}, tự ẩn lưới vàng sau khi đặt, đồng bộ ánh sáng \texttt{ARLightSync}, chạm vuốt ve. \textbf{DL:} Mô hình \texttt{YOLOv8n ONNX} chạy trong Docker nhận diện 7 nhóm đồ ăn/đồ uống thật qua \texttt{/api/v1/vision}. \\
+\addlinespace
+3. Mobile Deployment & 20 điểm &
+Build qua Xcode và chạy mượt trực tiếp trên iPhone thật (\texttt{Dphuong}, hướng dọc Portrait, kiểm soát bộ nhớ, không văng ứng dụng). \\
+\addlinespace
+4. Cloud IO & 20 điểm &
+Lưu/đọc chỉ số (\texttt{hunger}, \texttt{mood}, \texttt{coin}, \texttt{lastEmotion}) và nhật ký sự kiện (\texttt{pet}, \texttt{feed}, \texttt{vision}, \texttt{minigame}) qua \texttt{Firebase Realtime Database REST API}, quan sát nhảy số realtime trên Firebase Console. \\
+\addlinespace
+5. Docker & 20 điểm &
+Đóng gói trọn bộ FastAPI + \texttt{yolov8n.onnx} (\texttt{onnxruntime} CPU) thành container slim dung lượng 375 MB (\textless{} 400 MB), chạy bằng lệnh \texttt{docker compose up --build} và triển khai Cloud URL. \\
+\addlinespace
+6. Supporting Work & 0 điểm trừ &
+Bộ tài liệu \texttt{AGENTS.md} + \texttt{docs/}, Git sạch không lộ secret, xử lý fallback offline khi mất mạng, video demo dự phòng, slide và báo cáo đầy đủ. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ==============================================================================
+% 3. MO TA BAI TOAN, DU LIEU & KIEN TRUC HE THONG
+% ==============================================================================
+\section{Mô tả bài toán, dữ liệu và kiến trúc hệ thống}
+
+\subsection{Ngăn xếp công nghệ (Tech Stack)}
+\begin{itemize}
+    \item \textbf{Unity Client (\texttt{AR SMART EMOTION PET/}):} Unity \texttt{6000.3.21f1} với Universal Render Pipeline (\texttt{URP 17.3.0}), \texttt{AR Foundation 6.3.5}, \texttt{ARKit 6.3.5}, \texttt{Input System 1.20.0} (\texttt{activeInputHandler = 2}), \texttt{uGUI 2.0.0}, target iOS Portrait qua Xcode.
+    \item \textbf{AI Backend (\texttt{backend/}):} Python \texttt{3.11-slim}, \texttt{FastAPI 0.115.6}, \texttt{Uvicorn 0.34.0}, \texttt{Pydantic 2.10.4}, \texttt{python-multipart 0.0.20}, \texttt{onnxruntime 1.20.1} (CPU), \texttt{numpy 2.1.3}, \texttt{Pillow 11.0.0} và trọng số \texttt{yolov8n.onnx} (12.2 MB).
+    \item \textbf{Cloud IO:} Firebase Realtime Database REST API thông qua \texttt{UnityWebRequest} thuần (\texttt{GET}, \texttt{PUT}, \texttt{POST} JSON), loại bỏ hoàn toàn Firebase Unity SDK/CocoaPods để tránh xung đột linker khi build Xcode.
+    \item \textbf{Containerization:} Docker \texttt{29.8.1} với \texttt{Dockerfile} non-root (\texttt{appuser}, UID \texttt{10001}) và \texttt{docker-compose.yml} cổng \texttt{8000}.
+\end{itemize}
+
+\subsection{Chiến lược giảm thiểu rủi ro kiến trúc}
+\begin{table}[H]
+\centering
+\caption{Các quyết định kiến trúc trọng tâm nhằm bảo đảm ổn định khi triển khai trên iPhone}
+\begin{tabularx}{\textwidth}{@{}p{4.4cm}p{4.8cm}X@{}}
+\toprule
+\textbf{Rủi ro kỹ thuật} & \textbf{Giải pháp đã chọn} & \textbf{Hiệu quả thực tế} \\
+\midrule
+Firebase Unity SDK + CocoaPods lỗi linker trên Xcode & Dùng \texttt{FirebaseRestClient} gọi REST API thuần + cache \texttt{PlayerPrefs} & 0 thư viện native phụ thuộc, build Xcode sạch và nhảy số realtime trên Console. \\
+\addlinespace
+Chuyển nhiều Unity Scene làm reset \texttt{ARSession} & Dùng 1 Scene duy nhất (\texttt{SampleScene.unity}) + 2D Overlay Canvas & Đóng/mở HUD và Mini-game 2D không làm mất vị trí chú chim trên mặt bàn AR. \\
+\addlinespace
+Image Docker kèm PyTorch/Ultralytics nặng 3--4 GB & Chạy \texttt{yolov8n.onnx} với \texttt{onnxruntime} CPU + NMS viết bằng \texttt{numpy} & Dung lượng image còn 375 MB, build nhanh, dễ deploy Cloud hoặc chạy LAN. \\
+\addlinespace
+Màn hình vàng không hiện camera thật trên URP iOS & Gắn \texttt{ARBackgroundRendererFeature} vào \texttt{Mobile\_Renderer.asset} & Hiển thị camera ARKit mượt kết hợp bóng đổ thật của nhân vật 3D. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Mô tả dữ liệu và Hợp đồng giao tiếp (Frozen Contract)}
+
+\subsubsection{API nhận diện thức ăn (\texttt{POST /api/v1/vision})}
+Client gửi ảnh JPEG (\texttt{multipart/form-data}, trường \texttt{file}, cạnh dài $\le 640$ px) lên FastAPI. Backend trả về JSON chuẩn tương thích trực tiếp với \texttt{JsonUtility} của Unity (\texttt{VisionResponseDto}):
+
+\begin{table}[H]
+\centering
+\caption{Bảng ánh xạ 7 nhóm đồ ăn/đồ uống COCO trong \texttt{COCO\_FOOD\_CATALOG}}
+\begin{tabular}{@{}cllcccll@{}}
+\toprule
+\textbf{COCO ID} & \textbf{food\_item} & \textbf{Nhãn tiếng Việt} & \textbf{Hunger} & \textbf{Mood} & \textbf{Coin} & \textbf{Animation} & \textbf{Eyes} \\
+\midrule
+39 & \texttt{bottle} & Chai nước & $+10$ & $+6$ & $+3$ & \texttt{Eat} & \texttt{Eyes\_Happy} \\
+41 & \texttt{cup} & Ly nước & $+10$ & $+6$ & $+3$ & \texttt{Eat} & \texttt{Eyes\_Happy} \\
+46 & \texttt{banana} & Quả chuối & $+15$ & $+8$ & $+4$ & \texttt{Eat} & \texttt{Eyes\_Excited} \\
+47 & \texttt{apple} & Quả táo & $+20$ & $+10$ & $+5$ & \texttt{Eat} & \texttt{Eyes\_Excited} \\
+48 & \texttt{sandwich} & Bánh mì kẹp & $+25$ & $+12$ & $+6$ & \texttt{Eat} & \texttt{Eyes\_Excited} \\
+49 & \texttt{orange} & Quả cam & $+15$ & $+8$ & $+4$ & \texttt{Eat} & \texttt{Eyes\_Excited} \\
+55 & \texttt{cake} & Bánh ngọt & $+20$ & $+15$ & $+5$ & \texttt{Eat} & \texttt{Eyes\_Excited} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Trường hợp không phát hiện món nào vượt ngưỡng tin cậy ($\ge 0.35$) hoặc mất kết nối, hệ thống trả về cấu trúc fallback: \texttt{found = false}, \texttt{food\_item = "unknown"}, \texttt{hunger\_restore = 0}, \texttt{animation = "Bounce"}, \texttt{eyes = "Eyes\_Blink"}.
+
+\subsubsection{Cấu trúc dữ liệu Firebase Realtime Database}
+Mỗi người dùng được định danh bằng \texttt{uid} lưu cục bộ tại \texttt{PlayerPrefs("arpet\_user\_uid")}. Dữ liệu gồm 2 nhánh chính dưới \texttt{/users/\{uid\}/}:
+\begin{itemize}
+    \item \texttt{stats.json} (\texttt{GET}/\texttt{PUT}): \texttt{hunger} ($0\text{--}100$, mặc định 80), \texttt{mood} ($0\text{--}100$, mặc định 85), \texttt{coin} ($\ge 0$, mặc định 10), \texttt{apples} (số táo dự trữ, mặc định 2), \texttt{bestRunnerScore}, \texttt{bestPeckScore}, \texttt{lastEmotion} (\texttt{"happy" | "sad" | "cry" | "excited" | "neutral"}), \texttt{updatedAt} (chuẩn ISO-8601 UTC).
+    \item \texttt{events.json} (\texttt{POST}): \texttt{type} (\texttt{"session\_start" | "pet" | "feed" | "vision" | "minigame"}), \texttt{detail} (ví dụ \texttt{"apple (0.87)"}), \texttt{at} (UTC).
+\end{itemize}
+
+% ==============================================================================
+% 4. CO SO LY THUYET
+% ==============================================================================
+\section{Cơ sở lý thuyết}
+
+\subsection{Nhận diện mặt phẳng ARKit và Đồng bộ ánh sáng (Light Estimation)}
+ARKit theo dõi các điểm đặc trưng thị giác (feature points) kết hợp dữ liệu cảm biến quán tính (IMU) để ước lượng các mặt phẳng ngang (mặt bàn, sàn nhà). Khi người dùng chạm màn hình, \texttt{ARRaycastManager} bắn tia từ tọa độ màn hình vào mặt phẳng AR thu được \texttt{Pose} (vị trí và hướng xoay) trong không gian 3D thực.
+
+Để vật thể 3D hòa nhập với môi trường thật, \texttt{ARCameraManager} cung cấp dữ liệu ước lượng ánh sáng ở mỗi khung hình gồm độ sáng trung bình $B_{\text{avg}}$ và nhiệt độ màu hoặc hệ số hiệu chỉnh màu $C_{\text{corr}}$. Cường độ đèn \texttt{Directional Light} mục tiêu được chuẩn hóa tuyến tính có giới hạn ngưỡng:
+\begin{equation}
+    I_{\text{target}} = \operatorname{clamp}\big(1.4 \cdot B_{\text{avg}},\; I_{\min},\; I_{\max}\big), \quad I_{\min} = 0.45,\; I_{\max} = 1.65
+\end{equation}
+và được nội suy mượt theo thời gian $\Delta t$ để tránh nhấp nháy khung hình:
+\begin{equation}
+    I(t) = \operatorname{lerp}\big(I(t-\Delta t),\; I_{\text{target}},\; \min(1, 6\Delta t)\big)
+\end{equation}
+
+\subsection{Shader bắt bóng đổ trong suốt (URP Shadow Catcher)}
+Trong không gian AR, mặt bàn thật đóng vai trò nền hứng bóng nhưng không được che khuất hình ảnh camera. Shader \texttt{Custom/URPShadowCatcher} tính toán độ suy giảm ánh sáng chính $A_{\text{shadow}} = \texttt{mainLight.shadowAttenuation} \in [0, 1]$ tại tọa độ thế giới \texttt{positionWS}, suy ra cường độ vùng tối $s = 1 - A_{\text{shadow}}$. Để triệt tiêu hoàn toàn viền vuông của Quad hứng bóng, độ mờ $\alpha$ được nhân thêm hàm làm mờ hướng tâm theo tọa độ \texttt{UV}:
+\begin{equation}
+    \vec{u} = 2 \cdot \text{UV} - \vec{1}, \qquad
+    f_{\text{edge}} = \operatorname{clamp}\big(1 - \|\vec{u}\|_2^2,\; 0,\; 1\big), \qquad
+    \alpha = s \cdot \rho_{\text{strength}} \cdot f_{\text{edge}} \cdot \alpha_{\text{color}}
+\end{equation}
+trong đó mặc định $\rho_{\text{strength}} = 0.55$, giúp bóng đổ của chú chim hiện rõ trên mặt bàn thật và mờ dần về 0 tại mép mặt phẳng.
+
+\subsection{Đường cong Bezier bậc 2 cho quỹ đạo ném thức ăn 3D}
+Khi cho chim ăn thủ công hoặc quét AI thành công, món ăn 3D di chuyển từ vị trí trước camera $P_0$ qua điểm đỉnh vòng cung $P_1 = \frac{1}{2}(P_0 + P_2) + (0, h_{\text{arc}}, 0)$ tới vị trí mỏ chú chim $P_2$ theo tham số chuẩn hóa $t \in [0, 1]$:
+\begin{equation}
+    B(t) = (1-t)^2 P_0 + 2(1-t)t P_1 + t^2 P_2, \qquad t = \min\!\left(1,\; \frac{\text{elapsed}}{T_{\text{fly}}}\right)
+\end{equation}
+với $T_{\text{fly}} = 0.65\text{ s}$ và $h_{\text{arc}} = 0.35\text{ m}$. Ở giai đoạn $t > 0.8$, kích thước vật thể thu nhỏ dần về $10\%$ trước khi phát nổ hạt vụn và kích hoạt animation \texttt{Eat}.
+
+\subsection{Mô hình YOLOv8n ONNX, Letterbox và Non-Maximum Suppression (NMS)}
+Mô hình \texttt{yolov8n.onnx} nhận tensor đầu vào chuẩn hóa kích thước $(1, 3, 640, 640)$ định dạng NCHW giá trị pixel trong $[0, 1]$. Ảnh gốc $(W, H)$ được co giãn giữ nguyên tỷ lệ theo hệ số:
+\begin{equation}
+    r = \min\!\left(\frac{640}{W},\; \frac{640}{H}\right), \quad W' = \operatorname{round}(r W), \quad H' = \operatorname{round}(r H)
+\end{equation}
+và chèn viền xám $(114, 114, 114)$ vào hai chiều để đạt đúng $640 \times 640$ (Letterbox). Đầu ra của mạng có kích thước $(1, 84, 8400)$ biểu diễn $8400$ khung dự đoán ứng viên; mỗi cột gồm 4 tọa độ tâm--kích thước $(c_x, c_y, w, h)$ và 80 xác suất lớp COCO.
+
+Sau khi chuyển sang tọa độ $(x_1, y_1, x_2, y_2)$ và lọc các ứng viên có độ tin cậy $\ge 0.35$ thuộc 7 lớp đồ ăn hợp lệ, thuật toán Class-Aware NMS giữ lại khung có điểm cao nhất và loại bỏ các khung trùng lặp cùng lớp có chỉ số giao trên hợp (IoU) vượt ngưỡng $\theta_{\text{IoU}} = 0.45$:
+\begin{equation}
+    \operatorname{IoU}(B_i, B_j) = \frac{\operatorname{Area}(B_i \cap B_j)}{\operatorname{Area}(B_i) + \operatorname{Area}(B_j) - \operatorname{Area}(B_i \cap B_j) + 10^{-6}}
+\end{equation}
+
+% ==============================================================================
+% 5. THIET KE HE THONG & XU LY KY THUAT
+% ==============================================================================
+\section{Thiết kế hệ thống và Xử lý kỹ thuật}
+
+\subsection{Kiến trúc phân lớp và Luồng dữ liệu}
+Mã nguồn Unity được tổ chức theo 7 phân hệ độc lập dưới \texttt{Assets/Scripts/}:
+\begin{itemize}
+    \item \texttt{Core/}: \texttt{AppConfig.cs} (\texttt{ScriptableObject} lưu tại \texttt{Resources/AppConfig.asset} quản lý URL Backend, Firebase URL và timeout $5\text{ s}/8\text{ s}$) và \texttt{PetAudioManager.cs} (tổng hợp PCM runtime bằng \texttt{AudioClip.Create} cho 20 hiệu ứng SFX không cần asset ngoài, kèm tùy chọn tắt/bật âm thanh).
+    \item \texttt{AR/}: \texttt{ARPlacementController.cs}, \texttt{ARPetController.cs}, \texttt{PetAnimationStateMachine.cs}, \texttt{FaceShapekeyController.cs}, \texttt{PlacementReticle.cs}, \texttt{ARLightSync.cs}, \texttt{PetAuraRing.cs}, \texttt{PetDioramaDecorator.cs}, \texttt{ARTablePlayground.cs}, \texttt{FeedAppleVFX.cs}, \texttt{ARFoodScanner.cs}.
+    \item \texttt{Pet/}: \texttt{PetStats.cs} (quản lý \texttt{hunger}/\texttt{mood}/\texttt{coin}/\texttt{apples}/kỷ lục Mini-game, decay theo thời gian, điều kiện thể lực chơi game và ánh xạ cảm xúc nhàn rỗi).
+    \item \texttt{Net/}: \texttt{DtoModels.cs} và \texttt{BackendClient.cs} (gọi \texttt{/health} và \texttt{/api/v1/vision} kèm fallback offline).
+    \item \texttt{Cloud/}: \texttt{FirebaseRestClient.cs} (cache \texttt{PlayerPrefs} và debounce 2 giây trước khi \texttt{PUT}).
+    \item \texttt{UI/}: \texttt{HUDController.cs}, \texttt{SpeechBubbleUI.cs} và \texttt{ProceduralUISprites.cs} (tạo \& cache Sprite bo góc 9-slice và 14 Icon SDF khử răng cưa, không dùng emoji Unicode).
+    \item \texttt{MiniGame/}: \texttt{CatchFruitOverlayUI.cs} (Menu chọn game + Mini-game 2.5D Endless Runner) và \texttt{QuickPeckMiniGameUI.cs} (Mini-game Săn Sâu Hốc Cây 3x3).
+\end{itemize}
+
+\subsection{Xử lý ảnh camera ARKit theo chuẩn Portrait iOS}
+Trên iPhone cầm dọc (Portrait), cảm biến camera sau trả ảnh thô \texttt{XRCpuImage} ở hướng ngang (Landscape, $W > H$). Để YOLOv8n nhận diện chính xác chai nước, trái cây đặt thẳng đứng ngoài đời, \texttt{ARFoodScanner} thực hiện chuỗi xử lý:
+\begin{enumerate}
+    \item Thu ảnh trực tiếp từ \texttt{ARCameraManager.TryAcquireLatestCpuImage} bên trong khối \texttt{using(cpuImage)} nhằm tránh đọng bộ nhớ native iOS.
+    \item Downscale cạnh dài tối đa 640 px ngay trong \texttt{XRCpuImage.ConversionParams} kèm \texttt{Transformation.MirrorX} để khớp gốc tọa độ bottom-left của \texttt{Texture2D}.
+    \item Khi chạy trên iPhone thật ở chế độ dọc ($W > H$ và \texttt{Screen.height > Screen.width}), xoay ảnh $90^\circ$ theo chiều kim đồng hồ bằng \texttt{RotateTexture90CW}, nén JPEG (chất lượng 75\%) và giải phóng ngay \texttt{GCHandle} cùng các \texttt{Texture2D} tạm trong khối \texttt{finally}.
+\end{enumerate}
+
+\subsection{Chặn thao tác chạm xuyên UI và SafeArea Dynamic Island}
+Một lỗi phổ biến trên AR di động là khi bấm nút HUD, tia chạm xuyên qua UI làm dịch chuyển thú cưng. \texttt{ARPlacementController} giải quyết triệt để qua hai lớp bảo vệ: (1) khóa mặc định \texttt{allowTapToReposition = false} (chỉ đổi chỗ khi người dùng chủ động bấm nút \textit{Đặt lại}); (2) kiểm tra chạm đè lên uGUI thông qua \texttt{EventSystem.current.RaycastAll} và vùng \texttt{SetGuiBlockRect} cho các lớp test \texttt{OnGUI}. Ở tầng giao diện, \texttt{HUDController} tự động tính \texttt{Screen.safeArea} theo độ phân giải thực của màn hình iPhone để đẩy thanh chỉ số xuống dưới phần tai thỏ / Dynamic Island.
+
+% ==============================================================================
+% 6. TRIEN KHAI & KET QUA THUC NGHIEM
+% ==============================================================================
+\section{Triển khai và Kết quả thực nghiệm}
+
+\subsection{Module AR Core, Đổ bóng URP, Sân chơi 3D \& Âm thanh PCM}
+\begin{itemize}
+    \item \textbf{Trình bày cách làm:}
+    \begin{itemize}
+        \item Tích hợp \texttt{ARBackgroundRendererFeature} vào \texttt{Mobile\_Renderer.asset} để nền camera thật hiển thị đúng trong URP.
+        \item Trên đối tượng chim \texttt{Sparrow.prefab}, \texttt{ARPetController} tự động gắn \texttt{CapsuleCollider} theo \texttt{SkinnedMeshRenderer.bounds}, gắn \texttt{PetAuraRing} (Contact Shadow + \texttt{URPShadowCatcher} + vòng hào quang xung nhịp), và \texttt{FeedAppleVFX}.
+        \item \texttt{FeedAppleVFX} dựng hình học 3D procedural Low-Poly URP cho đủ 7 món COCO (\texttt{apple}, \texttt{banana}, \texttt{orange}, \texttt{sandwich}, \texttt{bottle}, \texttt{cup}, \texttt{cake}), xóa bỏ toàn bộ \texttt{Collider} trên primitive con để không chặn tia chạm vuốt ve chim, đồng thời thu hồi toàn bộ \texttt{Material} động sau mỗi lượt ăn.
+        \item \texttt{ARTablePlayground} dựng Sân chơi 3D World-Space ngay cạnh chú chim trên mặt bàn AR gồm: Cây Táo Mini 3D mọc quả táo chín (chạm vào bay thẳng tới mỏ chim), Bọ Cánh Cam 3D bò quanh gốc cây (chạm vào chim chạy \texttt{Run} tới mổ \texttt{Attack} kiếm Xu), Quả Bóng Đồ Chơi 3D (chạm vào bóng lăn đi, chim đuổi theo sút chơi) và Đom Đóm (\texttt{WildFirefly}).
+        \item \texttt{PetAudioManager} tự tổng hợp PCM mượt bằng \texttt{AudioClip.Create} (có fade-in/out 5 ms) cho 20 hiệu ứng SFX và tiếng chim sẻ (\texttt{chirp}, \texttt{jump}, \texttt{doubleJump}, \texttt{peck}, \texttt{eatCrunch}, \texttt{ballKick}, \texttt{shutter}...) mà không cần asset âm thanh ngoài, hỗ trợ tắt/bật tiếng lưu qua \texttt{PlayerPrefs}.
+    \end{itemize}
+    \item \textbf{Source code minh họa (\texttt{URPShadowCatcher.shader} \& \texttt{FeedAppleVFX.cs}):}
+\begin{lstlisting}[language=C, caption={Trích đoạn fragment shader trong URPShadowCatcher.shader}]
+half4 frag(Varyings IN) : SV_Target
+{
+    float4 shadowCoord = TransformWorldToShadowCoord(IN.positionWS);
+    Light mainLight = GetMainLight(shadowCoord);
+
+    half shadow = 1.0h - mainLight.shadowAttenuation;
+
+    // Lam mo dan o ria Quad de khong bao gio bi lo vien hinh vuong
+    float2 centeredUV = IN.uv * 2.0 - 1.0;
+    half edgeFade = saturate(1.0h - dot(centeredUV, centeredUV));
+
+    half alpha = shadow * _ShadowStrength * edgeFade * _ShadowColor.a;
+    return half4(_ShadowColor.rgb, alpha);
+}
+\end{lstlisting}
+
+\begin{lstlisting}[language=C, caption={Nội suy Bezier bậc 2 và thu nhỏ món ăn trong FeedAppleVFX.cs}]
+// Noi suy Bezier bac 2: P0 -> P1 -> P2
+Vector3 a = Vector3.Lerp(startPos, midPos, t);
+Vector3 b = Vector3.Lerp(midPos, targetPos, t);
+_activeFoodObject.transform.position = Vector3.Lerp(a, b, t);
+_activeFoodObject.transform.Rotate(Vector3.up, 360f * Time.deltaTime, Space.World);
+
+if (t > 0.8f)
+{
+    float shrink = 1f - ((t - 0.8f) / 0.2f);
+    _activeFoodObject.transform.localScale = initialScale * Mathf.Max(0.1f, shrink);
+}
+\end{lstlisting}
+    \item \textbf{Kết quả chạy thực tế:} Đã build thành công qua Xcode lên iPhone thật \texttt{Dphuong}; chú chim đứng cố định trên mặt bàn, có bóng đổ thật theo hướng đèn và hào quang, chạm vào thân chim kích hoạt \texttt{Clicked} + \texttt{Eyes\_Happy} + hạt tim hồng. \todo{Xác nhận test 7 món 3D mới trên iPhone và chèn ảnh chụp màn hình}.
+    \placeholderbox{Ảnh minh họa chú chim Sparrow đặt trên mặt bàn thật kèm bóng đổ URPShadowCatcher và món ăn 3D bay vào mỏ}
+    \item \textbf{Nhận xét:} Việc tách điều khiển Layer 0 (\texttt{PetAnimationStateMachine}) và Layer 1 (\texttt{FaceShapekeyController}) giúp lập trình hành vi linh hoạt mà không cần chỉnh sửa file \texttt{AC\_Sparrow.controller} gốc; khóa \texttt{allowTapToReposition = false} loại bỏ hoàn toàn hiện tượng chim nhảy lung tung khi thao tác UI.
+\end{itemize}
+
+\subsection{Module AI Vision Backend (YOLOv8n ONNX + Docker) và ARFoodScanner}
+\begin{itemize}
+    \item \textbf{Trình bày cách làm:}
+    \begin{itemize}
+        \item Nạp trọng số \texttt{backend/models/yolov8n.onnx} ($12.2\text{ MB}$, input \texttt{[1, 3, 640, 640]}, output \texttt{[1, 84, 8400]}) qua \texttt{onnxruntime.InferenceSession} với \texttt{CPUExecutionProvider}.
+        \item Tại \texttt{backend/main.py}, endpoint \texttt{GET /health} trả mã HTTP \texttt{503} khi model chưa sẵn sàng và \texttt{200} khi \texttt{vision\_ready == true}; endpoint \texttt{POST /api/v1/vision} giới hạn dung lượng ảnh $\le 5\text{ MB}$ và đẩy tác vụ suy luận CPU vào \texttt{run\_in\_threadpool} để không nghẽn event loop của FastAPI.
+        \item Đóng gói bằng \texttt{python:3.11-slim}, chạy dưới tài khoản không đặc quyền \texttt{appuser}, không chứa \texttt{.env} hay khóa API bí mật.
+        \item Phía Unity, \texttt{ARFoodScanner.cs} đợi \texttt{WaitForEndOfFrame()} trước khi chụp, gửi qua \texttt{BackendClient.cs} (timeout 8 giây), nhận kết quả gọi \texttt{FeedWithVisionResult} và đồng bộ sự kiện \texttt{"vision"} lên Firebase.
+    \end{itemize}
+    \item \textbf{Source code minh họa (\texttt{backend/services/vision.py} \& \texttt{ARFoodScanner.cs}):}
+\begin{lstlisting}[language=Python, caption={Tiền xử lý Letterbox và hậu xử lý lọc 7 lớp COCO trong vision.py}]
+def _postprocess(self, raw_output: np.ndarray) -> Tuple[int, float] | None:
+    pred = np.squeeze(raw_output, axis=0)
+    if pred.shape[0] == 84 and pred.shape[1] != 84:
+        pred = pred.T
+
+    boxes_cxcywh = pred[:, :4]
+    class_scores = pred[:, 4:84]
+    class_ids = np.argmax(class_scores, axis=1)
+    confidences = class_scores[np.arange(class_scores.shape[0]), class_ids]
+
+    mask = (confidences >= self.conf_threshold) & np.isin(class_ids, FOOD_CLASS_IDS)
+    if not np.any(mask):
+        return None
+
+    filtered_boxes = self._cxcywh_to_xyxy(boxes_cxcywh[mask])
+    keep_indices = self._class_aware_nms(
+        filtered_boxes, confidences[mask], class_ids[mask], self.iou_threshold
+    )
+    if not keep_indices:
+        return None
+
+    best_idx = max(keep_indices, key=lambda idx: float(confidences[mask][idx]))
+    return int(class_ids[mask][best_idx]), float(confidences[mask][best_idx])
+\end{lstlisting}
+
+\begin{lstlisting}[language=C, caption={Thu và xoay dọc ảnh XRCpuImage trên iOS trong ARFoodScanner.cs}]
+bool shouldRotatePortrait =
+    rotatePortraitOnIOS &&
+    Application.platform == RuntimePlatform.IPhonePlayer &&
+    outDims.x > outDims.y &&
+    Screen.height > Screen.width;
+
+finalTex = shouldRotatePortrait ? RotateTexture90CW(rawTex) : rawTex;
+jpgBytes = finalTex.EncodeToJPG(jpgQuality);
+\end{lstlisting}
+    \item \textbf{Kết quả chạy code:}
+    \begin{itemize}
+        \item Đóng gói thành công Docker image \texttt{ar-pet-vision-backend:latest} dung lượng \textbf{375 MB} ($< 400\text{ MB}$).
+        \item Kiểm tra cú pháp Python (\texttt{python3 -m py\_compile backend/main.py}) và cấu hình Compose (\texttt{docker compose -f backend/docker-compose.yml config --quiet}) đều đạt exit code \texttt{0}.
+        \item Đã kiểm thử đầu--cuối thành công từ iPhone thật qua mạng tới Docker container: nhận diện đồ ăn thật, kích hoạt chim ăn táo 3D và ghi log \texttt{"vision"} lên Firebase Console.
+    \end{itemize}
+    \placeholderbox{Ảnh chụp Swagger UI (/docs), log container Docker nhận request và màn hình iPhone nhận diện đồ ăn thật}
+    \item \textbf{Nhận xét:} Việc viết NMS thuần bằng \texttt{numpy} kết hợp \texttt{onnxruntime} CPU giúp cắt giảm gần 90\% dung lượng Docker image so với cài \texttt{torch} + \texttt{ultralytics}, đồng thời vẫn bảo đảm đúng logic nhận diện của YOLOv8n.
+\end{itemize}
+
+\subsection{Module Chỉ số thú cưng (\texttt{PetStats}), Core Loop và Giao diện 2D HUD}
+\begin{itemize}
+    \item \textbf{Trình bày cách làm:}
+    \begin{itemize}
+        \item \texttt{PetStats.cs} duy trì \texttt{hunger} (tự giảm $-2$ mỗi 60 giây), \texttt{mood} (tự giảm $-1$ mỗi 90 giây), \texttt{coin}, \texttt{apples} (táo dự trữ, giá mua \texttt{5 Coin}) và kỷ lục 2 Mini-game (\texttt{bestRunnerScore}, \texttt{bestPeckScore}). Tạo vòng lặp gameplay khép kín (Core Loop): người chơi nuôi chim no trong AR (yêu cầu $\ge 50$ Độ no cho Runner hoặc $\ge 25$ Độ no cho Săn Sâu) để đủ thể lực tham gia Mini-game kiếm Táo và Xu.
+        \item Khi chú chim rảnh (\texttt{!pet.IsBusy}), hàm \texttt{EvaluateEmotionTag} đánh giá ngưỡng: nếu \texttt{hunger < 30} chuyển trạng thái \texttt{"sad"} (\texttt{Idle\_B} + \texttt{Eyes\_Sad}); nếu \texttt{mood < 35} chuyển \texttt{"cry"} (\texttt{Sit} + \texttt{Eyes\_Cry}); nếu \texttt{mood >= 75 \&\& hunger >= 50} chuyển \texttt{"happy"} (\texttt{Idle\_A} + \texttt{Eyes\_Happy}).
+        \item \texttt{HUDController.cs} dựng giao diện 2D Canvas Overlay bám \texttt{SafeArea}, đổi màu thanh chỉ số theo ngưỡng (xanh ngọc $\ge 60\%$, vàng cam $\ge 30\%$, đỏ $< 30\%$), hiển thị chấm trạng thái đồng bộ Cloud, nút tắt/bật âm thanh, khay 2 ô ném vật (\textit{Táo} + \textit{Vật Random} xoay vòng giữa bóng nước, lá khô, đá nhỏ) và cụm nút chức năng (Di chuyển/Đứng yên, Quét AI, Mini-Game).
+        \item \texttt{ProceduralUISprites.cs} tạo và cache runtime bộ Sprite bo góc 9-slice (\texttt{RoundedPanel}, \texttt{RoundedButton}, \texttt{TreeHole}) cùng 14 Icon SDF khử răng cưa (Táo, Táo Vàng, Đá, Lá, Bóng Nước, Xu, Tim, Thức ăn, Sâu, Thóc, Dâu, Ong, Gai, Pause) thay thế hoàn toàn emoji Unicode để tránh lỗi hiển thị ô vuông trên iOS.
+    \end{itemize}
+    \item \textbf{Source code minh họa (\texttt{PetStats.cs}):}
+\begin{lstlisting}[language=C, caption={Đánh giá ngưỡng cảm xúc tự động trong PetStats.cs}]
+private string EvaluateEmotionTag(FirebasePetStatsDto stats)
+{
+    if (stats.hunger < hungryThreshold) return "sad";
+    if (stats.mood < sadMoodThreshold) return "cry";
+    if (stats.mood >= happyMoodThreshold && stats.hunger >= happyHungerThreshold)
+        return "happy";
+    return "neutral";
+}
+\end{lstlisting}
+    \item \textbf{Kết quả \& Nhận xét:} Đã nâng cấp toàn bộ HUD theo góp ý thử nghiệm (Icon SDF sắc nét, panel bo góc + đổ bóng, \texttt{StatusBanner} cao 116 px chữ đậm 32 px và \texttt{SpeechBubbleUI} to rõ). \todo{Kiểm thử thực tế bộ HUD nâng cấp trên iPhone Dphuong và chèn ảnh chụp màn hình}.
+    \placeholderbox{Ảnh chụp giao diện 2D HUD Portrait trên iPhone hiển thị đầy đủ thanh Độ no, Vui vẻ, Xu/Táo, khay ném vật và trạng thái Cloud}
+\end{itemize}
+
+\subsection{Module Mini-game 2D/2.5D Overlay (\texttt{CatchFruitOverlayUI} \& \texttt{QuickPeckMiniGameUI})}
+\begin{itemize}
+    \item \textbf{Trình bày cách làm:}
+    \begin{itemize}
+        \item Toàn bộ hệ thống Mini-game chạy trên \texttt{MiniGameCanvas} phủ trực tiếp trong \texttt{SampleScene.unity}; khi mở sẽ tạm ẩn HUD và khóa đặt lại vị trí chim AR, khi đóng trả về không gian AR mà không làm reset \texttt{ARSession}.
+        \item \textbf{Menu chọn Mini-game (\texttt{CatchFruitOverlayUI.cs}):} Cho phép chọn giữa 2 trò chơi kèm hiển thị kỷ lục điểm và điều kiện thể lực (\texttt{MinHungerToPlay = 50} / \texttt{MinHungerToPlayPeck = 25}).
+        \item \textbf{Mini-game 1 --- Chim Chạy Nhảy 2.5D Endless Runner (\texttt{CatchFruitOverlayUI.cs}):} Sử dụng Studio Camera + \texttt{RenderTexture} để render chú chim Sparrow 3D thật đang chạy trên đường chân trời 2D. Chạm màn hình để nhảy (\texttt{Jump}) và nhảy đôi (\texttt{Fly}), nhặt Táo Đỏ, Táo Vàng và Xu mang về AR; tránh chướng ngại vật đất/không trung (nếu va chạm sẽ diễn animation \texttt{Hit}/\texttt{Death} và kết thúc ván).
+        \item \textbf{Mini-game 2 --- Săn Sâu Hốc Cây 3x3 (\texttt{QuickPeckMiniGameUI.cs}):} Mô phỏng lối chơi Whack-a-Mole với 9 hốc cây tròn thò ra Sâu, Hạt Thóc, Dâu Tây (trong $0.8\text{--}1.5\text{ s}$) và bẫy Ong/Gai; 10 giây cuối tăng tốc độ xuất hiện gấp đôi; chạm vào ô nào chú chim sẻ 3D bay tới mổ (\texttt{Attack}) kèm hệ thống Combo và popup điểm nổi.
+        \item \textbf{Bảng Tạm dừng (\texttt{PausePanel}) \& Tổng kết:} Cả hai Mini-game đều trang bị nút Tạm dừng đóng băng thời gian và vật thể với 4 lựa chọn (\textit{Tiếp tục}, \textit{Chơi lại}, \textit{Đổi Game}, \textit{Về AR}), cùng bảng Tổng kết cộng Táo, Xu, Mood (tối đa $+25\text{ Mood}$/ván) và ghi sự kiện \texttt{"minigame"} lên Firebase.
+    \end{itemize}
+    \item \textbf{Source code minh họa (\texttt{CatchFruitOverlayUI.cs}):}
+\begin{lstlisting}[language=C, caption={Điều khiển nhảy/nhảy đôi của chim 3D trong CatchFruitOverlayUI.cs}]
+if (_jumpsUsed == 0)
+{
+    _birdVelY = jumpVelocity;
+    _isGrounded = false;
+    _jumpsUsed = 1;
+    _studioAnim?.PlayJump();
+    PetAudioManager.Instance?.PlayJump();
+}
+else if (_jumpsUsed == 1)
+{
+    _birdVelY = doubleJumpVelocity;
+    _jumpsUsed = 2;
+    _studioAnim?.PlayFly();
+    PetAudioManager.Instance?.PlayDoubleJump();
+}
+\end{lstlisting}
+    \item \textbf{Kết quả \& Nhận xét:} Đã hoàn thiện mã nguồn và lắp ghép \texttt{MiniGameCanvas} vào \texttt{SampleScene.unity}; việc kết hợp nhân vật 3D qua \texttt{RenderTexture} trên giao diện 2D Overlay mang lại cảm giác đồng nhất với chú chim AR mà vẫn giữ nguyên tọa độ AR khi quay lại. \todo{Kiểm thử runtime 2 Mini-game trên iPhone Dphuong và chèn ảnh chụp màn hình}.
+\end{itemize}
+\placeholderbox{Ảnh chụp màn hình Menu chọn Mini-game, Chim Chạy Nhảy 2.5D Endless Runner và Săn Sâu Hốc Cây 3x3}
+
+\subsection{Module Cloud IO (\texttt{FirebaseRestClient}) và Triển khai Mobile}
+\begin{itemize}
+    \item \textbf{Trình bày cách làm:}
+    \begin{itemize}
+        \item \texttt{FirebaseRestClient.cs} khởi tạo hoặc khôi phục \texttt{uid} định danh thiết bị từ \texttt{PlayerPrefs}, tải bản ghi gần nhất từ \texttt{PlayerPrefs} để khởi động tức thì kể cả khi mất mạng.
+        \item Khi mở ứng dụng, hệ thống \texttt{GET} dữ liệu từ Firebase; nếu người dùng đã phát sinh tương tác cục bộ trong lúc đợi mạng (\texttt{\_hasLocalMutationBeforeStartupLoad}), dữ liệu cũ từ Cloud sẽ không ghi đè mất thao tác mới.
+        \item Mọi cập nhật chỉ số đều lưu ngay xuống \texttt{PlayerPrefs} và gom nhóm chờ \textbf{debounce 2 giây} trước khi gửi \texttt{PUT .../stats.json} (timeout 5 giây). Các hành động phát sinh lịch sử gọi \texttt{POST .../events.json}.
+    \end{itemize}
+    \item \textbf{Source code minh họa (\texttt{FirebaseRestClient.cs}):}
+\begin{lstlisting}[language=C, caption={Cơ chế bảo vệ mutation cục bộ và debounce ghi Firebase trong FirebaseRestClient.cs}]
+if (!isStartupSync && _isStartupLoadInProgress)
+{
+    _hasLocalMutationBeforeStartupLoad = true;
+}
+
+stats.updatedAt = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ");
+LatestStats = stats;
+SaveStatsToLocalCache(stats);
+\end{lstlisting}
+    \item \textbf{Kết quả thực tế:} Đã xác minh trên iPhone \texttt{Dphuong} việc đọc/ghi \texttt{users/\{uid\}/stats} và \texttt{events} làm nhảy số trực tiếp trên Firebase Console.
+    \placeholderbox{Ảnh chụp Firebase Realtime Database Console hiển thị nhánh stats và events nhảy số realtime}
+    \item \textbf{Nhận xét:} Cơ chế REST API + \texttt{PlayerPrefs} + debounce 2 giây vừa triệt tiêu hoàn toàn rủi ro build Xcode của Firebase SDK, vừa tránh spam request khi chơi Mini-game hoặc vuốt ve liên tục.
+\end{itemize}
+
+% ==============================================================================
+% 7. HUONG DAN CAI DAT & VAN HANH
+% ==============================================================================
+\section{Hướng dẫn cài đặt và vận hành}
+
+\subsection{Khởi chạy AI Backend với Docker}
+Từ thư mục gốc dự án, chạy lệnh sau để build và khởi động FastAPI + YOLOv8n ONNX ở cổng \texttt{8000}:
+\begin{lstlisting}[language=bash, caption={Lệnh dựng và kiểm tra container Docker backend}]
+docker compose -f backend/docker-compose.yml up --build -d
+curl -s http://127.0.0.1:8000/health
+\end{lstlisting}
+\begin{itemize}
+    \item Kiểm tra tài liệu tương tác Swagger tại \texttt{http://127.0.0.1:8000/docs}.
+    \item Khi chạy thực tế trên iPhone qua mạng LAN hoặc Cloud, cập nhật \texttt{backendBaseUrl} và \texttt{firebaseDatabaseUrl} trong \texttt{AR SMART EMOTION PET/Assets/Resources/AppConfig.asset}.
+\end{itemize}
+
+\subsection{Build và cài đặt trên iPhone (Xcode)}
+\begin{enumerate}
+    \item Mở thư mục \texttt{AR SMART EMOTION PET/} bằng Unity \texttt{6000.3.21f1} trên ổ SSD local (tránh mở trực tiếp từ thư mục đồng bộ đám mây để không nghẽn I/O thư mục \texttt{Library/}).
+    \item Chọn nền tảng \textbf{iOS}, kiểm tra hướng màn hình \textbf{Portrait} và chạy \textbf{Build} ra thư mục Xcode project.
+    \item Mở \texttt{Unity-iPhone.xcodeproj} trong Xcode, chọn Signing Team và thiết bị iPhone \texttt{Dphuong}, tiến hành Build \& Run; cấp quyền Camera và xác nhận tin cậy chứng chỉ (Trust Developer) trên iPhone.
+\end{enumerate}
+
+% ==============================================================================
+% 8. DANH GIA KET QUA & HAN CHE
+% ==============================================================================
+\section{Đánh giá kết quả và Hạn chế}
+
+\subsection{Bảng tổng hợp kết quả kiểm thử}
+\begin{table}[H]
+\centering
+\caption{Kết quả kiểm chứng kỹ thuật của hệ thống}
+\begin{tabularx}{\textwidth}{@{}p{4.6cm}p{3.4cm}X@{}}
+\toprule
+\textbf{Hạng mục kiểm thử} & \textbf{Trạng thái} & \textbf{Kết quả ghi nhận thực tế} \\
+\midrule
+Backend Python syntax (\texttt{py\_compile}) & Đã xác minh & Exit code \texttt{0} trên \texttt{backend/main.py}. \\
+Docker Compose config & Đã xác minh & Exit code \texttt{0} trên \texttt{backend/docker-compose.yml}. \\
+Docker Image slim & Đã xác minh & \texttt{ar-pet-vision-backend:latest} đạt \textbf{375 MB} ($< 400\text{ MB}$), non-root \texttt{appuser}. \\
+Luồng ARKit $\to$ YOLOv8n $\to$ Firebase & Đã xác minh & Đã chạy đầu--cuối trên iPhone \texttt{Dphuong}, ghi nhận log \texttt{"vision"} trên Firebase Console. \\
+Triển khai Docker Cloud URL (N7) & \todo{Chờ N7} & \todo{Điền URL Render/Railway và thời gian phản hồi trung bình (ms)}. \\
+HUD N4, Sân chơi 3D \& 2 Mini-game & Code hoàn tất & Đã hoàn thiện code \& gắn \texttt{SampleScene.unity}; \todo{ghi nhận FPS thực tế trên iPhone và chụp ảnh minh họa}. \\
+Build Release iOS final (10/12) & \todo{Chờ 10/12} & \todo{Xác nhận ký lại chứng chỉ Personal Team và test chế độ offline fallback}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Hạn chế hiện tại và Hướng phát triển}
+\begin{itemize}
+    \item \textbf{Phạm vi nhận diện thức ăn:} Mô hình mặc định sử dụng 7 lớp đồ ăn/đồ uống phổ biến trong tập COCO (\texttt{apple}, \texttt{banana}, \texttt{orange}, \texttt{sandwich}, \texttt{bottle}, \texttt{cup}, \texttt{cake}); trong tương lai có thể fine-tune YOLOv8n trên bộ dữ liệu món ăn Việt Nam (phở, bánh mì, cơm tấm).
+    \item \textbf{Định danh người dùng:} Hiện sử dụng \texttt{uid} ngẫu nhiên lưu trên thiết bị (\texttt{PlayerPrefs}); có thể mở rộng tích hợp đăng nhập Apple Sign-In để đồng bộ giữa nhiều thiết bị.
+    \item \textbf{Hỗ trợ đa nền tảng:} Phiên bản hiện tại tối ưu riêng cho iPhone/ARKit; có thể bổ sung cấu hình ARCore để phát hành thêm trên Android.
+\end{itemize}
+
+% ==============================================================================
+% 9. PHAN CONG & NHAT KY CONG VIEC
+% ==============================================================================
+\section{Phân công và Nhật ký công việc}
+
+\subsection{Phân công thực hiện}
+Đề tài được thực hiện độc lập (\textbf{Solo 100\%}) bởi sinh viên \textbf{Mai Duy Phương -- MSSV: 23711461} (Lớp \texttt{DHKHMT19BTT}), phụ trách toàn bộ các khâu: thiết kế kiến trúc, lập trình Unity AR/2D/3D (C\#, URP HLSL Shader), phát triển AI Vision Backend (Python, FastAPI, ONNX Runtime), đóng gói Docker, cấu hình Firebase Realtime Database, kiểm thử trên iPhone thật và viết báo cáo.
+
+\subsection{Nhật ký công việc (Lộ trình 9 ngày: 02/12/2026 -- 11/12/2026)}
+\begin{table}[H]
+\centering
+\caption{Nhật ký tiến độ thực hiện đồ án}
+\begin{tabularx}{\textwidth}{@{}p{2.3cm}p{4.2cm}p{2.3cm}X@{}}
+\toprule
+\textbf{Mốc ngày} & \textbf{Hạng mục công việc} & \textbf{Trạng thái} & \textbf{Kết quả đạt được} \\
+\midrule
+Trước 02/12 & Khởi tạo khung AR \& Visuals & Hoàn thành & Hoàn thiện bộ script AR, \texttt{URPShadowCatcher.shader}, \texttt{Sparrow.prefab} và build thử nghiệm thành công lên iPhone \texttt{Dphuong}. \\
+\addlinespace
+N1 (02/12) & Sửa nền camera URP, chặn xuyên chạm UI \& Cloud IO & Hoàn thành & Thêm \texttt{ARBackgroundRendererFeature}, khóa \texttt{allowTapToReposition}, viết \texttt{AppConfig.cs}, \texttt{DtoModels.cs}, \texttt{FirebaseRestClient.cs} nhảy số realtime. \\
+\addlinespace
+N2 (02--03/12) & AI Vision Backend \& Docker slim & Hoàn thành & Triển khai \texttt{yolov8n.onnx} (12.2 MB), \texttt{services/vision.py}, \texttt{main.py}, Docker image 375 MB, pass kiểm thử API. \\
+\addlinespace
+N3 (03/12) & Quét đồ ăn ARKit thực tế & Hoàn thành & Viết \texttt{ARFoodScanner.cs} (\texttt{XRCpuImage} Portrait), mở rộng \texttt{ARPetController} và kiểm thử đầu--cuối thành công trên iPhone. \\
+\addlinespace
+N4 (05--08/12) & Chỉ số \texttt{PetStats}, HUD 2D Portrait \& 7 món 3D & Hoàn thành (code) & Đã viết \texttt{PetStats.cs}, \texttt{HUDController.cs}, nâng cấp \texttt{FeedAppleVFX.cs} dựng 7 món 3D Low-Poly và gắn \texttt{HUDCanvas} vào \texttt{SampleScene.unity}. \\
+\addlinespace
+N5--N6 (09/12) & 2 Mini-game Overlay, Sân chơi 3D, Audio PCM \& UI SDF & Hoàn thành (code) & Hoàn thiện \texttt{CatchFruitOverlayUI.cs} (2.5D Runner), \texttt{QuickPeckMiniGameUI.cs} (Săn Sâu 3x3), \texttt{ARTablePlayground.cs}, \texttt{PetAudioManager.cs}, \texttt{ProceduralUISprites.cs} (bo góc + Icon SDF) và dọn 3 script thừa; \todo{chờ test tổng thể trên iPhone}. \\
+\addlinespace
+N7--N9 (09--10/12) & Deploy Cloud, Video Backup \& Dry-run Release & Đang thực hiện & Test tổng thể trên iPhone \texttt{Dphuong}, chụp ảnh chèn báo cáo, quay video dự phòng 3--5 phút, ký lại Xcode Release. \\
+\addlinespace
+D-Day (11/12) & Bảo vệ đồ án & Mục tiêu & Demo trực tiếp trên iPhone + Firebase Console + Docker terminal. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ==============================================================================
+% TAI LIEU THAM KHAO
+% ==============================================================================
+\begin{thebibliography}{9}
+
+\bibitem{UnityARF}
+Unity Technologies, \emph{AR Foundation 6.3 Documentation -- Plane Detection, Raycasting, XRCpuImage, and Light Estimation}, 2025.
+
+\bibitem{AppleARKit}
+Apple Inc., \emph{ARKit Framework Documentation -- World Tracking and Camera Frame Capture}, Apple Developer, 2025.
+
+\bibitem{YOLOv8}
+Ultralytics, \emph{YOLOv8 Architecture and ONNX Export Guide}, \url{https://docs.ultralytics.com/}, 2024.
+
+\bibitem{ONNXRuntime}
+Microsoft, \emph{ONNX Runtime Python API Documentation (CPU Execution Provider)}, \url{https://onnxruntime.ai/}, 2025.
+
+\bibitem{FastAPI}
+Sebastián Ramírez, \emph{FastAPI Framework Documentation -- Lifespan Events, UploadFile, and Concurrency}, \url{https://fastapi.tiangolo.com/}, 2025.
+
+\bibitem{FirebaseREST}
+Google Firebase, \emph{Firebase Realtime Database REST API Reference}, \url{https://firebase.google.com/docs/database/rest/start}, 2025.
+
+\end{thebibliography}
+
+\end{document}

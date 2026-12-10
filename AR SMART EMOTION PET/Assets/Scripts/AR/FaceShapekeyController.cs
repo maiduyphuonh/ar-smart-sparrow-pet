@@ -22,7 +22,18 @@ namespace ARSmartPet.AR
             { "excited", "Eyes_Excited" },
             { "blink", "Eyes_Blink" },
             { "annoyed", "Eyes_Annoyed" },
-            { "comfort", "Eyes_Sad" }
+            { "comfort", "Eyes_Sad" },
+            { "spin", "Eyes_Spin" },
+            { "dizzy", "Eyes_Spin" },
+            { "dead", "Eyes_Dead" },
+            { "trauma", "Eyes_Trauma" },
+            { "shrink", "Eyes_Shrink" },
+            { "squint", "Eyes_Squint" },
+            { "rabid", "Eyes_Rabid" },
+            { "sweat", "Sweat_L" },
+            { "teardrop", "Teardrop_L" },
+            { "lookup", "Eyes_LookUp" },
+            { "lookdown", "Eyes_LookDown" }
         };
 
         private void Awake()

@@ -17,18 +17,52 @@ namespace ARSmartPet.AR
 
         [Header("Bóng đổ thời gian thực (Shadow Catcher Shader)")]
         [SerializeField] private bool enableRealtimeShadowPlane = true;
-        [SerializeField] private float shadowPlaneSize = 2.6f;
+        [SerializeField] private float shadowPlaneSize = 3.4f;
 
         [Header("Vòng hào quang RingPulse")]
         [SerializeField] private bool enableAuraRing = true;
-        [SerializeField] private float ringRadius = 0.65f;
+        [SerializeField] private float ringRadius = 1.05f;
         [SerializeField] private float ringWidth = 0.025f;
         [SerializeField] private Color ringColor = new Color(0.45f, 0.88f, 1f, 0.65f);
         [SerializeField] private float pulseSpeed = 2.2f;
 
         private LineRenderer _ring;
+        private Material _ringMat;
         private Texture2D _shadowTex;
         private const int Segments = 48;
+
+        public void SetLevelVisual(int level)
+        {
+            if (level >= 3)
+            {
+                ringColor = new Color(1f, 0.88f, 0.28f, 0.85f);
+                ringWidth = 0.036f;
+                pulseSpeed = 3.0f;
+            }
+            else if (level == 2)
+            {
+                ringColor = new Color(0.98f, 0.78f, 0.30f, 0.75f);
+                ringWidth = 0.030f;
+                pulseSpeed = 2.6f;
+            }
+            else
+            {
+                ringColor = new Color(0.45f, 0.88f, 1f, 0.65f);
+                ringWidth = 0.025f;
+                pulseSpeed = 2.2f;
+            }
+
+            if (_ring != null)
+            {
+                _ring.startWidth = ringWidth;
+                _ring.endWidth = ringWidth;
+            }
+            if (_ringMat != null)
+            {
+                _ringMat.color = ringColor;
+                if (_ringMat.HasProperty("_BaseColor")) _ringMat.SetColor("_BaseColor", ringColor);
+            }
+        }
 
         private void Awake()
         {
@@ -109,9 +143,9 @@ namespace ARSmartPet.AR
                          ?? Shader.Find("Sprites/Default");
             if (shader != null)
             {
-                Material mat = new Material(shader);
-                ConfigureTransparentUnlitMaterial(mat, ringColor, null);
-                _ring.material = mat;
+                _ringMat = new Material(shader);
+                ConfigureTransparentUnlitMaterial(_ringMat, ringColor, null);
+                _ring.material = _ringMat;
             }
             _ring.startColor = ringColor;
             _ring.endColor = ringColor;

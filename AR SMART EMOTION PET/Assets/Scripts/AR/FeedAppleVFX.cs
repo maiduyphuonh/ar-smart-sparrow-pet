@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using ARSmartPet.Core;
 using UnityEngine;
 
 namespace ARSmartPet.AR
@@ -28,14 +29,24 @@ namespace ARSmartPet.AR
 
         public void TriggerFeed(Action onEaten = null)
         {
-            TriggerFeed("apple", onEaten);
+            TriggerFeed("apple", onEaten, null);
         }
 
-        public void TriggerFeed(string foodItem, Action onEaten = null)
+        public void TriggerFeed(string foodItem, Action onEaten = null, Action onApproaching = null)
         {
             if (_isFeeding) return;
             string normalizedItem = NormalizeFoodItem(foodItem);
-            StartCoroutine(FeedRoutine(normalizedItem, onEaten));
+            StartCoroutine(FeedRoutine(normalizedItem, null, onEaten, onApproaching));
+        }
+
+        /// <summary>
+        /// Cho vật có sẵn ngoài cảnh (VD: quả táo trên cây AR) bay thẳng từ vị trí hiện tại tới mỏ chim.
+        /// </summary>
+        public void TriggerFeedFromWorld(Vector3 startWorldPos, string foodItem, Action onEaten = null, Action onApproaching = null)
+        {
+            if (_isFeeding) return;
+            string normalizedItem = NormalizeFoodItem(foodItem);
+            StartCoroutine(FeedRoutine(normalizedItem, startWorldPos, onEaten, onApproaching));
         }
 
         private void OnDisable()
@@ -45,28 +56,38 @@ namespace ARSmartPet.AR
             _isFeeding = false;
         }
 
-        private IEnumerator FeedRoutine(string foodItem, Action onEaten)
+        private IEnumerator FeedRoutine(string foodItem, Vector3? customStartWorldPos, Action onEaten, Action onApproaching)
         {
             _isFeeding = true;
             EnsureCrumbParticles();
+            PetAudioManager.EnsureInstance().PlayWhoosh();
 
             Camera cam = Camera.main;
             Vector3 targetPos = transform.TransformPoint(mouthLocalOffset);
-            Vector3 startPos = cam != null
-                ? cam.transform.position + cam.transform.forward * 0.35f - cam.transform.up * 0.12f
-                : targetPos + transform.forward * 0.6f + Vector3.up * 0.3f;
+            Vector3 startPos = customStartWorldPos.HasValue
+                ? customStartWorldPos.Value
+                : (cam != null
+                    ? cam.transform.position + cam.transform.forward * 0.35f - cam.transform.up * 0.12f
+                    : targetPos + transform.forward * 0.6f + Vector3.up * 0.3f);
 
             Vector3 midPos = Vector3.Lerp(startPos, targetPos, 0.5f) + Vector3.up * arcHeight;
 
             _activeFoodObject = SpawnFoodObject(foodItem, startPos);
             Vector3 initialScale = _activeFoodObject.transform.localScale;
 
+            bool approachedTriggered = false;
             float elapsed = 0f;
             while (elapsed < flyDuration)
             {
                 elapsed += Time.deltaTime;
                 float t = Mathf.Clamp01(elapsed / flyDuration);
                 targetPos = transform.TransformPoint(mouthLocalOffset);
+
+                if (!approachedTriggered && t >= 0.70f)
+                {
+                    approachedTriggered = true;
+                    onApproaching?.Invoke();
+                }
 
                 // Nội suy Bezier bậc 2: P0 -> P1 -> P2
                 Vector3 a = Vector3.Lerp(startPos, midPos, t);
@@ -87,10 +108,19 @@ namespace ARSmartPet.AR
             if (_crumbParticles != null)
             {
                 var main = _crumbParticles.main;
-                bool isDrink = foodItem == "bottle" || foodItem == "cup";
-                main.startColor = isDrink
-                    ? new Color(0.45f, 0.85f, 1f, 1f)
-                    : new Color(1f, 0.85f, 0.45f, 1f);
+                bool isDrinkOrWater = foodItem == "bottle" || foodItem == "cup" || foodItem == "waterball";
+                if (isDrinkOrWater)
+                {
+                    main.startColor = new Color(0.45f, 0.85f, 1f, 1f);
+                }
+                else if (foodItem == "rock")
+                {
+                    main.startColor = new Color(0.72f, 0.74f, 0.78f, 1f);
+                }
+                else
+                {
+                    main.startColor = new Color(1f, 0.85f, 0.45f, 1f);
+                }
 
                 _crumbParticles.transform.position = transform.TransformPoint(mouthLocalOffset);
                 _crumbParticles.Emit(14);
@@ -99,7 +129,7 @@ namespace ARSmartPet.AR
             CleanupActiveFood();
             onEaten?.Invoke();
 
-            yield return new WaitForSeconds(0.4f);
+            yield return new WaitForSeconds(0.35f);
             _isFeeding = false;
         }
 
@@ -119,6 +149,9 @@ namespace ARSmartPet.AR
                 case "sandwich":
                 case "cake":
                 case "apple":
+                case "waterball":
+                case "leaf":
+                case "rock":
                     return foodItem.Trim().ToLowerInvariant();
                 default:
                     return "apple";
@@ -160,6 +193,15 @@ namespace ARSmartPet.AR
                     break;
                 case "cake":
                     BuildCake(root.transform, litShader);
+                    break;
+                case "waterball":
+                    BuildWaterBall(root.transform, litShader);
+                    break;
+                case "leaf":
+                    BuildLeaf(root.transform, litShader);
+                    break;
+                case "rock":
+                    BuildRock(root.transform, litShader);
                     break;
                 default:
                     BuildApple(root.transform, litShader);
@@ -224,6 +266,24 @@ namespace ARSmartPet.AR
             CreatePart(root, PrimitiveType.Cylinder, "CakeBase", new Vector3(0f, -0.10f, 0f), Vector3.zero, new Vector3(1.05f, 0.36f, 1.05f), new Color(0.96f, 0.82f, 0.58f), shader);
             CreatePart(root, PrimitiveType.Cylinder, "CakeFrosting", new Vector3(0f, 0.28f, 0f), Vector3.zero, new Vector3(1.08f, 0.14f, 1.08f), new Color(0.98f, 0.94f, 0.96f), shader);
             CreatePart(root, PrimitiveType.Sphere, "CakeBerry", new Vector3(0f, 0.54f, 0f), Vector3.zero, new Vector3(0.32f, 0.32f, 0.32f), new Color(0.92f, 0.16f, 0.26f), shader);
+        }
+
+        private void BuildWaterBall(Transform root, Shader shader)
+        {
+            CreatePart(root, PrimitiveType.Sphere, "WaterCore", Vector3.zero, Vector3.zero, new Vector3(0.95f, 0.95f, 0.95f), new Color(0.24f, 0.72f, 0.98f), shader);
+            CreatePart(root, PrimitiveType.Sphere, "WaterHighlight", new Vector3(-0.22f, 0.26f, 0.25f), Vector3.zero, new Vector3(0.28f, 0.28f, 0.28f), new Color(0.84f, 0.96f, 1f), shader);
+        }
+
+        private void BuildLeaf(Transform root, Shader shader)
+        {
+            CreatePart(root, PrimitiveType.Cube, "LeafBlade", Vector3.zero, new Vector3(12f, 18f, -15f), new Vector3(1.1f, 0.10f, 0.65f), new Color(0.82f, 0.46f, 0.16f), shader);
+            CreatePart(root, PrimitiveType.Cylinder, "LeafStem", new Vector3(-0.62f, 0f, 0f), new Vector3(0f, 0f, 90f), new Vector3(0.08f, 0.26f, 0.08f), new Color(0.42f, 0.24f, 0.10f), shader);
+        }
+
+        private void BuildRock(Transform root, Shader shader)
+        {
+            CreatePart(root, PrimitiveType.Cube, "RockCore", Vector3.zero, new Vector3(18f, 24f, 12f), new Vector3(0.85f, 0.72f, 0.78f), new Color(0.46f, 0.48f, 0.52f), shader);
+            CreatePart(root, PrimitiveType.Cube, "RockChip", new Vector3(0.26f, 0.22f, 0.14f), new Vector3(-20f, 35f, 10f), new Vector3(0.48f, 0.42f, 0.44f), new Color(0.58f, 0.60f, 0.64f), shader);
         }
 
         private void CreatePart(

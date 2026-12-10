@@ -18,6 +18,7 @@ namespace ARSmartPet.Pet
 
         public event Action<FirebasePetStatsDto> OnStatsChanged;
         public event Action<string> OnEmotionStateChanged;
+        public event Action<int> OnLevelUp;
 
         [Header("Tham chiếu Hệ thống (Tự tìm nếu bỏ trống)")]
         [SerializeField] private FirebaseRestClient firebaseClient;
@@ -39,11 +40,36 @@ namespace ARSmartPet.Pet
         private float _moodTimer;
         private bool _hasLocalMutation;
 
+        public const int AppleBuyPrice = 5;
+        public const int MinHungerToPlay = 50;
+        public const int MiniGameHungerCost = 50;
+        public const int MinHungerToPlayPeck = 25;
+        public const int PeckGameHungerCost = 25;
+
         public int Hunger => _stats != null ? _stats.hunger : 80;
         public int Mood => _stats != null ? _stats.mood : 85;
         public int Coin => _stats != null ? _stats.coin : 10;
+        public int Apples => _stats != null ? _stats.apples : 2;
+        public int Level => _stats != null ? Mathf.Max(1, _stats.level) : 1;
+        public int Xp => _stats != null ? Mathf.Max(0, _stats.xp) : 0;
+        public int BestRunnerScore => _stats != null ? _stats.bestRunnerScore : 0;
+        public int BestPeckScore => _stats != null ? _stats.bestPeckScore : 0;
         public string LastEmotion => _stats != null ? _stats.lastEmotion : "happy";
         public FirebasePetStatsDto CurrentStats => _stats;
+
+        public static int CalculateLevelFromXp(int totalXp)
+        {
+            if (totalXp < 50) return 1;
+            if (totalXp < 120) return 2;
+            return 3 + (totalXp - 120) / 100;
+        }
+
+        public static int GetNextLevelXpTarget(int currentLevel)
+        {
+            if (currentLevel <= 1) return 50;
+            if (currentLevel == 2) return 120;
+            return 120 + (currentLevel - 2) * 100;
+        }
 
         private void Awake()
         {
@@ -133,19 +159,119 @@ namespace ARSmartPet.Pet
         /// </summary>
         public void ApplyPetting()
         {
-            ApplyDelta(0, 5, 0, "happy", "pet", "touch", immediateSync: false);
+            ApplyDelta(0, 5, 0, 0, 0, 8, "happy", "pet", "touch", immediateSync: false);
         }
 
         /// <summary>
-        /// Ghi nhận cho ăn táo thủ công từ nút HUD (+15 Hunger, +5 Mood, log event "feed").
+        /// Ghi nhận tương tác từ Khay ném vật (Bóng nước, Lá khô, Đá nhỏ) hoặc dỗ dành hồi tỉnh.
+        /// </summary>
+        public void ApplyInteractiveThrow(string itemKind, int hungerDelta, int moodDelta, string emotionTag)
+        {
+            int xpGain = moodDelta > 0 ? 6 : 2;
+            ApplyDelta(hungerDelta, moodDelta, 0, 0, 0, xpGain, emotionTag, "throw", itemKind, immediateSync: false);
+        }
+
+        /// <summary>
+        /// Ghi nhận tương tác trực tiếp trên bàn AR (hái táo trên cây, bắt bọ, sút bóng, bắt đom đóm).
+        /// </summary>
+        public void ApplyForageOrPlayReward(int hungerDelta, int moodDelta, int coinDelta, int appleDelta, string eventType, string detail)
+        {
+            ApplyDelta(hungerDelta, moodDelta, coinDelta, appleDelta, 0, 15, "happy", eventType, detail, immediateSync: false);
+        }
+
+        /// <summary>
+        /// Kiểm tra Pip có đủ thể lực (Hunger >= MinHungerToPlay) để chơi Mini-game chạy nhảy hay không.
+        /// </summary>
+        public bool CanPlayMiniGame(out string reason)
+        {
+            if (Hunger < MinHungerToPlay)
+            {
+                reason = $"Pip cần ít nhất {MinHungerToPlay}% Độ no để chạy nhảy (hiện {Hunger}%)! Cho ăn trước nhé.";
+                return false;
+            }
+
+            reason = string.Empty;
+            return true;
+        }
+
+        /// <summary>
+        /// Kiểm tra Pip có đủ thể lực (Hunger >= MinHungerToPlayPeck) để chơi Săn Sâu Hốc Cây hay không.
+        /// </summary>
+        public bool CanPlayPeckGame(out string reason)
+        {
+            if (Hunger < MinHungerToPlayPeck)
+            {
+                reason = $"Pip cần ít nhất {MinHungerToPlayPeck}% Độ no để săn sâu (hiện {Hunger}%)! Cho ăn trước nhé.";
+                return false;
+            }
+
+            reason = string.Empty;
+            return true;
+        }
+
+        /// <summary>
+        /// Thực hiện động tác bằng tay trên bàn AR: trừ Độ no (tốn sức) và tăng nhẹ Vui vẻ.
+        /// </summary>
+        public bool TryPerformTrick(string trickName, int hungerCost, int moodGain, out string failReason)
+        {
+            failReason = string.Empty;
+            if (_stats == null)
+            {
+                _stats = FirebasePetStatsDto.CreateDefault();
+            }
+
+            int cost = Mathf.Max(1, hungerCost);
+            if (_stats.hunger < cost)
+            {
+                failReason = $"Pip đói quá rồi ({_stats.hunger}% < {cost}%), cho Pip ăn Táo trước khi làm trò nhé!";
+                return false;
+            }
+
+            int gain = Mathf.Max(0, moodGain);
+            ApplyDelta(-cost, gain, 0, 0, 0, 6, "happy", "trick", trickName, immediateSync: false);
+            return true;
+        }
+
+        /// <summary>
+        /// Cho ăn táo: ưu tiên dùng 1 Táo trong kho; nếu hết Táo thì mua nhanh bằng 5 Xu.
+        /// </summary>
+        public bool TryManualFeed(out bool boughtWithCoin, out string failReason)
+        {
+            boughtWithCoin = false;
+            failReason = string.Empty;
+
+            if (_stats == null)
+            {
+                _stats = FirebasePetStatsDto.CreateDefault();
+            }
+
+            if (_stats.apples > 0)
+            {
+                ApplyDelta(15, 5, 0, -1, 0, 15, "happy", "feed", "apple_stock", immediateSync: false);
+                return true;
+            }
+
+            if (_stats.coin >= AppleBuyPrice)
+            {
+                boughtWithCoin = true;
+                ApplyDelta(15, 5, -AppleBuyPrice, 0, 0, 15, "happy", "feed", "buy_apple_5coin", immediateSync: false);
+                return true;
+            }
+
+            failReason = $"Hết Táo và không đủ {AppleBuyPrice} Xu! Hãy chơi Mini-Game hoặc Quét Đồ Ăn AI.";
+            return false;
+        }
+
+        /// <summary>
+        /// Ghi nhận cho ăn táo thủ công từ nút HUD (tương thích ngược).
         /// </summary>
         public void ApplyManualFeed()
         {
-            ApplyDelta(15, 5, 0, "happy", "feed", "apple", immediateSync: false);
+            TryManualFeed(out _, out _);
         }
 
         /// <summary>
-        /// Cộng phần thưởng từ AI Vision YOLOv8n (event "vision" do ARFoodScanner ghi log).
+        /// Cộng phần thưởng từ AI Vision YOLOv8n (miễn phí, không tốn Táo trong kho).
         /// </summary>
         public void ApplyVisionReward(VisionResponseDto response)
         {
@@ -155,18 +281,48 @@ namespace ARSmartPet.Pet
             int mDelta = Mathf.Max(0, response.mood_bonus);
             int cDelta = Mathf.Max(0, response.coin_bonus);
 
-            ApplyDelta(hDelta, mDelta, cDelta, "excited", eventType: null, eventDetail: null, immediateSync: false);
+            ApplyDelta(hDelta, mDelta, cDelta, 0, 0, 30, "excited", eventType: null, eventDetail: null, immediateSync: false);
         }
 
         /// <summary>
-        /// Cộng phần thưởng sau khi chơi Mini-Game 2D (sẵn sàng cho N5 CatchFruitOverlayUI).
+        /// Cộng phần thưởng sau khi chơi Mini-Game Chim Chạy Nhảy (Táo + Xu + Mood, tiêu hao nhẹ thể lực).
+        /// </summary>
+        public void ApplyMiniGameReward(int appleDelta, int coinDelta, int moodDelta, int runnerScore, bool crashed, bool logEvent = true)
+        {
+            int aDelta = Mathf.Max(0, appleDelta);
+            int cDelta = Mathf.Max(0, coinDelta);
+            int mDelta = Mathf.Max(0, moodDelta);
+            int hCost = -MiniGameHungerCost;
+            int xpGain = Mathf.Clamp(15 + runnerScore / 8, 15, 45);
+            string emotion = crashed ? "dizzy" : "happy";
+            string detail = $"apples+{aDelta},coin+{cDelta},mood+{mDelta},score={runnerScore},crash={crashed}";
+            ApplyDelta(hCost, mDelta, cDelta, aDelta, runnerScore, xpGain, emotion, logEvent ? "minigame" : null, logEvent ? detail : null, immediateSync: false);
+        }
+
+        /// <summary>
+        /// Cộng phần thưởng sau khi chơi Mini-Game Săn Sâu Hốc Cây (Táo + Xu + Mood, tiêu hao 25% Độ no).
+        /// </summary>
+        public void ApplyPeckGameReward(int appleDelta, int coinDelta, int moodDelta, int peckScore, int maxCombo, bool logEvent = true)
+        {
+            int aDelta = Mathf.Max(0, appleDelta);
+            int cDelta = Mathf.Max(0, coinDelta);
+            int mDelta = Mathf.Max(0, moodDelta);
+            int xpGain = Mathf.Clamp(15 + peckScore / 10, 15, 40);
+            if (_stats != null && peckScore > _stats.bestPeckScore)
+            {
+                _stats.bestPeckScore = peckScore;
+            }
+
+            string detail = $"peck:apples+{aDelta},coin+{cDelta},mood+{mDelta},score={peckScore},combo={maxCombo}";
+            ApplyDelta(-PeckGameHungerCost, mDelta, cDelta, aDelta, 0, xpGain, "happy", logEvent ? "minigame" : null, logEvent ? detail : null, immediateSync: false);
+        }
+
+        /// <summary>
+        /// Overload tương thích ngược với signature cũ.
         /// </summary>
         public void ApplyMiniGameReward(int coinDelta, int moodDelta, bool logEvent = true)
         {
-            int cDelta = Mathf.Max(0, coinDelta);
-            int mDelta = Mathf.Max(0, moodDelta);
-            string detail = $"coin+{cDelta},mood+{mDelta}";
-            ApplyDelta(0, mDelta, cDelta, "happy", logEvent ? "minigame" : null, logEvent ? detail : null, immediateSync: false);
+            ApplyMiniGameReward(0, coinDelta, moodDelta, 0, crashed: false, logEvent: logEvent);
         }
 
         /// <summary>
@@ -190,7 +346,7 @@ namespace ARSmartPet.Pet
             {
                 case "sad":
                     pet.PlayAnim("Idle_B", 2.5f, loopAsIdle: true);
-                    pet.SetEye("Eyes_Sad");
+                    pet.SetEye("Sweat_L");
                     break;
                 case "cry":
                     pet.PlayAnim("Sit", 2.5f, loopAsIdle: true);
@@ -201,7 +357,7 @@ namespace ARSmartPet.Pet
                     pet.SetEye("Eyes_Happy");
                     break;
                 default:
-                    pet.PlayAnim("Idle_A", 2.5f, loopAsIdle: true);
+                    pet.PlayAnim("Idle_C", 2.5f, loopAsIdle: true);
                     pet.SetEye("Eyes_Blink");
                     break;
             }
@@ -211,6 +367,9 @@ namespace ARSmartPet.Pet
             int hungerDelta,
             int moodDelta,
             int coinDelta,
+            int appleDelta,
+            int runnerScore,
+            int xpDelta,
             string interactionEmotion,
             string eventType,
             string eventDetail,
@@ -221,10 +380,20 @@ namespace ARSmartPet.Pet
                 _stats = FirebasePetStatsDto.CreateDefault();
             }
 
+            int prevLevel = Mathf.Max(1, _stats.level);
+
             _hasLocalMutation = true;
             _stats.hunger = Mathf.Clamp(_stats.hunger + hungerDelta, 0, 100);
             _stats.mood = Mathf.Clamp(_stats.mood + moodDelta, 0, 100);
             _stats.coin = Mathf.Max(0, _stats.coin + coinDelta);
+            _stats.apples = Mathf.Max(0, _stats.apples + appleDelta);
+            _stats.xp = Mathf.Max(0, _stats.xp + Mathf.Max(0, xpDelta));
+            _stats.level = Mathf.Max(prevLevel, CalculateLevelFromXp(_stats.xp));
+
+            if (runnerScore > _stats.bestRunnerScore)
+            {
+                _stats.bestRunnerScore = runnerScore;
+            }
             _stats.lastEmotion = string.IsNullOrEmpty(interactionEmotion)
                 ? EvaluateEmotionTag(_stats)
                 : interactionEmotion;
@@ -235,6 +404,11 @@ namespace ARSmartPet.Pet
             {
                 ResolveFirebaseClient();
                 firebaseClient?.LogEvent(eventType, eventDetail ?? string.Empty);
+            }
+
+            if (_stats.level > prevLevel)
+            {
+                OnLevelUp?.Invoke(_stats.level);
             }
         }
 
@@ -324,11 +498,18 @@ namespace ARSmartPet.Pet
 
         private static FirebasePetStatsDto ClampClone(FirebasePetStatsDto src)
         {
+            int xp = Mathf.Max(0, src.xp);
+            int level = Mathf.Max(1, Mathf.Max(src.level, CalculateLevelFromXp(xp)));
             return new FirebasePetStatsDto
             {
                 hunger = Mathf.Clamp(src.hunger, 0, 100),
                 mood = Mathf.Clamp(src.mood, 0, 100),
                 coin = Mathf.Max(0, src.coin),
+                apples = Mathf.Max(0, src.apples),
+                level = level,
+                xp = xp,
+                bestRunnerScore = Mathf.Max(0, src.bestRunnerScore),
+                bestPeckScore = Mathf.Max(0, src.bestPeckScore),
                 lastEmotion = string.IsNullOrEmpty(src.lastEmotion) ? "happy" : src.lastEmotion,
                 updatedAt = src.updatedAt
             };
@@ -342,6 +523,11 @@ namespace ARSmartPet.Pet
                 hunger = src.hunger,
                 mood = src.mood,
                 coin = src.coin,
+                apples = src.apples,
+                level = Mathf.Max(1, src.level),
+                xp = Mathf.Max(0, src.xp),
+                bestRunnerScore = src.bestRunnerScore,
+                bestPeckScore = src.bestPeckScore,
                 lastEmotion = src.lastEmotion,
                 updatedAt = src.updatedAt
             };
