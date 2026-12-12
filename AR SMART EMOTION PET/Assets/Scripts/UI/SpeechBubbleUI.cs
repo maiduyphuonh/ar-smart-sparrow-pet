@@ -25,6 +25,13 @@ namespace ARSmartPet.UI
             }
             _initialScale = transform.localScale;
             if (_initialScale == Vector3.zero) _initialScale = Vector3.one * 0.0015f;
+            _initialScale *= 1.32f;
+
+            if (messageText != null)
+            {
+                messageText.fontSize = Mathf.Max(messageText.fontSize, 32f);
+                messageText.fontStyle |= TMPro.FontStyles.Bold;
+            }
 
             HideImmediate();
         }
@@ -48,7 +55,7 @@ namespace ARSmartPet.UI
             }
         }
 
-        public void Show(string text, float duration = 3.5f)
+        public void Show(string text, float duration = 4.2f)
         {
             if (string.IsNullOrEmpty(text)) return;
 

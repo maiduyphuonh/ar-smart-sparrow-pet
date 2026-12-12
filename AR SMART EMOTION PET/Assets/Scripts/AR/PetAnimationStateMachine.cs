@@ -22,9 +22,14 @@ namespace ARSmartPet.AR
         private string _currentAction = "Idle_A";
         private bool _isPlayingAction = false;
 
+        public bool IsPlayingAction => _isPlayingAction;
+        public string CurrentAction => _currentAction;
+
         private static readonly Dictionary<string, string> ActionMap = new Dictionary<string, string>(System.StringComparer.OrdinalIgnoreCase)
         {
             { "idle", "Idle_A" },
+            { "idle_b", "Idle_B" },
+            { "idle_c", "Idle_C" },
             { "happy", "Bounce" },
             { "excited", "Jump" },
             { "sad", "Idle_B" },
@@ -32,13 +37,22 @@ namespace ARSmartPet.AR
             { "eat", "Eat" },
             { "eating", "Eat" },
             { "play", "Jump" },
+            { "jump", "Jump" },
             { "sleep", "Sit" },
             { "sleepy", "Sit" },
+            { "sit", "Sit" },
             { "react", "Clicked" },
             { "clicked", "Clicked" },
             { "walk", "Walk" },
+            { "run", "Run" },
             { "roll", "Roll" },
-            { "fly", "Fly" }
+            { "spin", "Spin" },
+            { "fly", "Fly" },
+            { "hit", "Hit" },
+            { "death", "Death" },
+            { "fear", "Fear" },
+            { "attack", "Attack" },
+            { "swim", "Swim" }
         };
 
         private void Awake()
@@ -58,7 +72,7 @@ namespace ARSmartPet.AR
             }
         }
 
-        public void Play(string actionTag, float holdSeconds = 2.5f)
+        public void Play(string actionTag, float holdSeconds = 2.5f, bool loopAsIdle = false)
         {
             if (_animator == null || string.IsNullOrEmpty(actionTag)) return;
 
@@ -69,9 +83,9 @@ namespace ARSmartPet.AR
             {
                 _animator.CrossFadeInFixedTime(hash, 0.15f, BASE_LAYER, 0f);
                 _currentAction = stateName;
-                
-                // Nếu không phải trạng thái đứng yên thì đặt bộ đếm thời gian quay về Idle
-                if (!stateName.StartsWith("Idle"))
+
+                // Nếu là trạng thái nghỉ (Idle_A/Idle_B/Sit) thì giữ nguyên cho đến khi có tương tác mới
+                if (!loopAsIdle && !stateName.StartsWith("Idle"))
                 {
                     _actionTimer = holdSeconds;
                     _isPlayingAction = true;

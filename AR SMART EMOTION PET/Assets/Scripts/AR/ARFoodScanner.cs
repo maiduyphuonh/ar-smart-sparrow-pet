@@ -1,9 +1,12 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using ARSmartPet.Cloud;
+using ARSmartPet.Core;
 using ARSmartPet.Net;
+using ARSmartPet.Pet;
 using UnityEngine;
 using UnityEngine.XR.ARFoundation;
 using UnityEngine.XR.ARSubsystems;
@@ -17,9 +20,17 @@ namespace ARSmartPet.AR
     /// </summary>
     public class ARFoodScanner : MonoBehaviour
     {
+        private enum PendingFoodState
+        {
+            None,
+            Hovering,
+            Throwing
+        }
+
         public static ARFoodScanner Instance { get; private set; }
 
         public event Action<VisionResponseDto> OnScanCompleted;
+        public event Action<VisionResponseDto, bool> OnPendingThrowResolved;
         public event Action<string> OnStatusChanged;
 
         [Header("Tham chiếu Hệ thống (Tự động tìm nếu bỏ trống)")]
@@ -43,11 +54,17 @@ namespace ARSmartPet.AR
         [SerializeField] private float scanCooldownSeconds = 1.5f;
 
         [Header("Tích hợp Stats & Test Nhanh (N3 — tắt khi N4 nối HUDController & PetStats)")]
-        [Tooltip("Tạm cộng trực tiếp hunger/mood/coin vào FirebaseRestClient.LatestStats cho tới khi N4 thêm PetStats.")]
-        [SerializeField] private bool applyStatsDirectly = true;
+        [Tooltip("Tạm cộng trực tiếp hunger/mood/coin vào FirebaseRestClient.LatestStats nếu chưa có PetStats.")]
+        [SerializeField] private bool applyStatsDirectly = false;
 
         [Tooltip("Hiện nút OnGUI tạm 'Quet Do An (AI)' để kiểm chứng trên iPhone ở N3 (tắt ở N4 khi có Canvas HUD).")]
-        [SerializeField] private bool showDebugScanOverlay = true;
+        [SerializeField] private bool showDebugScanOverlay = false;
+
+        [Header("Cấu hình Hiện Món Chờ & Vuốt Ném 3D")]
+        [SerializeField] private float hoverDistance = 0.44f;
+        [SerializeField] private float hoverVerticalOffset = -0.11f;
+        [SerializeField] private float hoverVisualScale = 0.068f;
+        [SerializeField] private float minSwipeUpPixels = 55f;
 
         [Header("Fallback Test trong Unity Editor (Tùy chọn)")]
         [Tooltip("Kéo 1 ảnh đồ ăn (táo/chuối/chai nước) vào đây để test trực tiếp với Docker backend từ Unity Editor.")]
@@ -58,10 +75,20 @@ namespace ARSmartPet.AR
         private float _scanStartedTime;
         private float _lastScanEndTime = -10f;
         private Coroutine _scanCoroutine;
+        private Coroutine _throwCoroutine;
+        private PendingFoodState _pendingState = PendingFoodState.None;
+        private VisionResponseDto _pendingResponse;
+        private string _pendingItemName;
+        private float _pendingConfidence;
+        private GameObject _pendingFoodObj;
+        private readonly List<Material> _pendingMaterials = new List<Material>();
         private GUIStyle _statusBoxStyle;
         private GUIStyle _scanBtnStyle;
 
         public bool IsScanning => _isScanning;
+        public bool HasPendingFood => _pendingState != PendingFoodState.None;
+        public bool IsAwaitingSwipeThrow => _pendingState == PendingFoodState.Hovering;
+        public bool IsThrowingFood => _pendingState == PendingFoodState.Throwing;
         public string LastStatusText { get; private set; } = "AI Vision: San sang quet do an";
 
         private void Awake()
@@ -93,6 +120,23 @@ namespace ARSmartPet.AR
             }
         }
 
+        private void LateUpdate()
+        {
+            if (_pendingState != PendingFoodState.Hovering || _pendingFoodObj == null)
+            {
+                return;
+            }
+
+            Camera cam = Camera.main;
+            if (cam != null)
+            {
+                Vector3 targetPos = GetHoverWorldPosition(cam);
+                _pendingFoodObj.transform.position = Vector3.Lerp(_pendingFoodObj.transform.position, targetPos, Time.unscaledDeltaTime * 18f);
+            }
+
+            _pendingFoodObj.transform.Rotate(Vector3.up, 72f * Time.unscaledDeltaTime, Space.World);
+        }
+
         private void OnDisable()
         {
             if (_scanCoroutine != null)
@@ -100,6 +144,7 @@ namespace ARSmartPet.AR
                 StopCoroutine(_scanCoroutine);
                 _scanCoroutine = null;
             }
+            CancelPendingFood(silent: true);
             _isScanning = false;
             _requestDispatched = false;
             ARPlacementController.ClearGuiBlockRect("ARFoodScanner");
@@ -161,10 +206,13 @@ namespace ARSmartPet.AR
                 return;
             }
 
+            CancelPendingFood(silent: true);
+
             _isScanning = true;
             _requestDispatched = false;
             _scanStartedTime = Time.unscaledTime;
             SetStatus("AI Vision: Dang chup & phan tich...");
+            PetAudioManager.EnsureInstance().PlayCameraShutter();
 
             if (_scanCoroutine != null)
             {
@@ -216,6 +264,7 @@ namespace ARSmartPet.AR
             if (response == null)
             {
                 SetStatus("AI Vision: Loi phan hoi may chu");
+                PetAudioManager.Instance?.PlayWarn();
                 return;
             }
 
@@ -223,26 +272,25 @@ namespace ARSmartPet.AR
 
             if (response.found)
             {
+                PetAudioManager.Instance?.PlaySuccessChime();
                 string itemName = string.IsNullOrWhiteSpace(response.food_item) ? "food" : response.food_item.Trim();
                 float clampedConf = Mathf.Clamp01(response.confidence);
                 int percent = Mathf.RoundToInt(clampedConf * 100f);
 
-                SetStatus($"AI: {itemName} ({percent}%) +{response.hunger_restore}H +{response.mood_bonus}M +{response.coin_bonus}C");
-                Debug.Log($"[ARFoodScanner] Nhận diện thành công: {itemName} ({clampedConf:0.00}) | {response.message}");
+                _pendingResponse = response;
+                _pendingItemName = itemName;
+                _pendingConfidence = clampedConf;
+                ShowPendingFoodHover();
 
-                if (pet != null)
-                {
-                    pet.FeedWithVisionResult(response.animation, response.eyes, response.message);
-                }
-                else
-                {
-                    Debug.Log("[ARFoodScanner] Chưa đặt chú chim lên bàn AR; vẫn cập nhật chỉ số và ghi log Firebase.");
-                }
-
-                SyncVisionSuccessToFirebase(response, itemName, clampedConf);
+                string guideStatus = pet != null
+                    ? $"AI: {itemName} ({percent}%) - Vuot len de nem cho Pip!"
+                    : $"AI: {itemName} ({percent}%) - Dat Pip len ban roi vuot nem!";
+                SetStatus(guideStatus);
+                Debug.Log($"[ARFoodScanner] Đã nhận diện {itemName} ({clampedConf:0.00}), đang hiện món 3D chờ người chơi vuốt ném.");
             }
             else
             {
+                PetAudioManager.Instance?.PlayWarn();
                 SetStatus("AI: Chua thay do an (thu dua gan hon / Cho An)");
                 Debug.Log($"[ARFoodScanner] Không phát hiện đồ ăn hoặc fallback offline: {response.message}");
 
@@ -261,21 +309,302 @@ namespace ARSmartPet.AR
             OnScanCompleted?.Invoke(response);
         }
 
+        /// <summary>
+        /// Thử ném món ăn 3D đang lơ lửng trước màn hình theo thao tác vuốt của người dùng.
+        /// Trả về true nếu sự kiện vuốt đã được xử lý (tránh kích hoạt nhầm swipe của Pip).
+        /// </summary>
+        public bool TryThrowPendingFood(Vector2 swipeStartScreenPos, Vector2 swipeDeltaScreen)
+        {
+            if (_pendingState != PendingFoodState.Hovering || _pendingResponse == null)
+            {
+                return false;
+            }
+
+            if (swipeDeltaScreen.y < minSwipeUpPixels)
+            {
+                if (swipeDeltaScreen.magnitude >= minSwipeUpPixels)
+                {
+                    SetStatus("Hay vuot huong len ve phia Pip de nem!");
+                }
+                return true;
+            }
+
+            ARPetController pet = ARPetController.Instance;
+            if (pet == null)
+            {
+                PetAudioManager.Instance?.PlayWarn();
+                SetStatus("Hay dat Pip len ban truoc roi vuot nem nhe!");
+                return true;
+            }
+
+            if (_pendingFoodObj == null)
+            {
+                ShowPendingFoodHover();
+            }
+
+            if (_throwCoroutine != null)
+            {
+                StopCoroutine(_throwCoroutine);
+            }
+            _pendingState = PendingFoodState.Throwing;
+            PetAudioManager.EnsureInstance().PlayWhoosh();
+            _throwCoroutine = StartCoroutine(ThrowFoodRoutine(pet, swipeStartScreenPos, swipeDeltaScreen));
+            return true;
+        }
+
+        /// <summary>
+        /// Hủy món ăn đang chờ ném (khi chuyển sang Mini-Game, Reset chỗ đứng, hoặc quét món mới).
+        /// </summary>
+        public void CancelPendingFood(bool silent = false)
+        {
+            if (_throwCoroutine != null)
+            {
+                StopCoroutine(_throwCoroutine);
+                _throwCoroutine = null;
+            }
+
+            DestroyPendingFoodVisual();
+            _pendingResponse = null;
+            _pendingItemName = null;
+            _pendingConfidence = 0f;
+            _pendingState = PendingFoodState.None;
+
+            if (!silent)
+            {
+                SetStatus("AI Vision: San sang quet do an");
+            }
+        }
+
+        private void ShowPendingFoodHover()
+        {
+            DestroyPendingFoodVisual();
+            if (_pendingResponse == null)
+            {
+                _pendingState = PendingFoodState.None;
+                return;
+            }
+
+            Camera cam = Camera.main;
+            Vector3 spawnPos = cam != null ? GetHoverWorldPosition(cam) : Vector3.forward * hoverDistance;
+            _pendingFoodObj = FeedAppleVFX.CreateFoodVisual(_pendingItemName, spawnPos, hoverVisualScale, _pendingMaterials);
+            _pendingState = PendingFoodState.Hovering;
+        }
+
+        private Vector3 GetHoverWorldPosition(Camera cam)
+        {
+            float bob = Mathf.Sin(Time.unscaledTime * 3.2f) * 0.012f;
+            return cam.transform.position
+                + cam.transform.forward * hoverDistance
+                + cam.transform.up * (hoverVerticalOffset + bob);
+        }
+
+        private void DestroyPendingFoodVisual()
+        {
+            if (_pendingFoodObj != null)
+            {
+                Destroy(_pendingFoodObj);
+                _pendingFoodObj = null;
+            }
+            FeedAppleVFX.ReleaseMaterials(_pendingMaterials);
+        }
+
+        private IEnumerator ThrowFoodRoutine(ARPetController pet, Vector2 swipeStartScreenPos, Vector2 swipeDeltaScreen)
+        {
+            Camera cam = Camera.main;
+            if (cam == null || _pendingFoodObj == null || _pendingResponse == null)
+            {
+                _throwCoroutine = null;
+                if (_pendingResponse != null)
+                {
+                    ShowPendingFoodHover();
+                }
+                else
+                {
+                    _pendingState = PendingFoodState.None;
+                }
+                yield break;
+            }
+
+            Vector3 startPos = _pendingFoodObj.transform.position;
+            Vector3 petTarget = pet.GetFoodTargetWorldPosition();
+            Vector3 petScreen = cam.WorldToScreenPoint(petTarget);
+            bool petInFront = petScreen.z > 0.12f;
+
+            float targetDist = petInFront
+                ? Mathf.Clamp(Vector3.Distance(startPos, petTarget), 0.45f, 3.8f)
+                : 1.4f;
+            float flightTime = Mathf.Lerp(0.42f, 0.62f, Mathf.Clamp01((targetDist - 0.5f) / 2.2f));
+            float swipePower01 = Mathf.Clamp01((swipeDeltaScreen.y - minSwipeUpPixels) / (Mathf.Max(200f, Screen.height) * 0.35f));
+
+            float aimScreenX = Mathf.Clamp(
+                swipeStartScreenPos.x + swipeDeltaScreen.x * 1.15f,
+                -Screen.width * 0.35f,
+                Screen.width * 1.35f
+            );
+
+            float aimScreenY;
+            if (petInFront)
+            {
+                float shortThrowDrop = swipePower01 < 0.15f
+                    ? Screen.height * 0.12f * (1f - swipePower01 / 0.15f)
+                    : 0f;
+                float overThrowLift = swipePower01 > 0.85f
+                    ? Screen.height * 0.08f * ((swipePower01 - 0.85f) / 0.15f)
+                    : 0f;
+                aimScreenY = petScreen.y - shortThrowDrop + overThrowLift;
+            }
+            else
+            {
+                aimScreenY = Screen.height * Mathf.Lerp(0.42f, 0.62f, swipePower01);
+            }
+
+            Vector3 aimPoint = cam.ScreenPointToRay(new Vector2(aimScreenX, aimScreenY)).GetPoint(targetDist);
+            Vector3 gravity = new Vector3(0f, -4.4f, 0f);
+            Vector3 velocity = (aimPoint - startPos - 0.5f * gravity * (flightTime * flightTime)) / flightTime;
+
+            Vector3 pos = startPos;
+            float maxFlightTime = Mathf.Max(1.05f, flightTime + 0.55f);
+            float elapsed = 0f;
+            bool hitPet = false;
+
+            while (elapsed < maxFlightTime)
+            {
+                if (pet == null || _pendingFoodObj == null)
+                {
+                    break;
+                }
+
+                float dt = Time.deltaTime;
+                elapsed += dt;
+                Vector3 prevPos = pos;
+
+                velocity += gravity * dt;
+                pos += velocity * dt;
+                _pendingFoodObj.transform.position = pos;
+                _pendingFoodObj.transform.Rotate(new Vector3(1f, 0.7f, 0.3f), 420f * dt, Space.World);
+
+                Vector3 currentTarget = pet.GetFoodTargetWorldPosition();
+                float hitRadius = Mathf.Clamp(pet.transform.lossyScale.x * 0.68f, 0.22f, 0.45f);
+                if (DistancePointToSegment(currentTarget, prevPos, pos) <= hitRadius)
+                {
+                    hitPet = true;
+                    break;
+                }
+
+                float floorY = pet.transform.position.y - 0.03f;
+                if (elapsed > 0.18f && pos.y <= floorY && velocity.y < 0f)
+                {
+                    break;
+                }
+
+                yield return null;
+            }
+
+            _throwCoroutine = null;
+            DestroyPendingFoodVisual();
+
+            VisionResponseDto resolvedResponse = _pendingResponse;
+            string resolvedItem = _pendingItemName ?? "food";
+            float resolvedConf = _pendingConfidence;
+
+            if (hitPet && pet != null && resolvedResponse != null)
+            {
+                _pendingResponse = null;
+                _pendingItemName = null;
+                _pendingConfidence = 0f;
+                _pendingState = PendingFoodState.None;
+
+                int percent = Mathf.RoundToInt(resolvedConf * 100f);
+                if (IsHardDrinkContainer(resolvedItem))
+                {
+                    SetStatus($"AI: Choi trung {resolvedItem} ({percent}%) -5M");
+                }
+                else
+                {
+                    SetStatus($"AI: {resolvedItem} ({percent}%) +{resolvedResponse.hunger_restore}H +{resolvedResponse.mood_bonus}M +{resolvedResponse.coin_bonus}C");
+                }
+                pet.OnThrownFoodHit(resolvedResponse.animation, resolvedResponse.eyes, resolvedResponse.message, resolvedItem);
+                SyncVisionSuccessToFirebase(resolvedResponse, resolvedItem, resolvedConf);
+                OnPendingThrowResolved?.Invoke(resolvedResponse, true);
+                yield break;
+            }
+
+            PetAudioManager.Instance?.PlayWarn();
+            if (resolvedResponse != null)
+            {
+                SetStatus($"AI: Nem hut {resolvedItem}! Vuot huong ve Pip de thu lai");
+                OnPendingThrowResolved?.Invoke(resolvedResponse, false);
+                yield return new WaitForSeconds(0.22f);
+
+                if (_pendingResponse == resolvedResponse && _pendingState == PendingFoodState.Throwing)
+                {
+                    ShowPendingFoodHover();
+                }
+            }
+            else
+            {
+                _pendingState = PendingFoodState.None;
+            }
+        }
+
+        private static float DistancePointToSegment(Vector3 point, Vector3 a, Vector3 b)
+        {
+            Vector3 ab = b - a;
+            float sqrLen = ab.sqrMagnitude;
+            if (sqrLen <= 1e-6f)
+            {
+                return Vector3.Distance(point, a);
+            }
+
+            float t = Mathf.Clamp01(Vector3.Dot(point - a, ab) / sqrLen);
+            Vector3 projection = a + ab * t;
+            return Vector3.Distance(point, projection);
+        }
+
+        public static bool IsHardDrinkContainer(string foodItem)
+        {
+            string normalized = FeedAppleVFX.NormalizeFoodItem(foodItem);
+            return normalized == "bottle" || normalized == "cup";
+        }
+
         private void SyncVisionSuccessToFirebase(VisionResponseDto response, string itemName, float confidence)
         {
+            bool isHardContainer = IsHardDrinkContainer(itemName);
+            PetStats petStats = PetStats.Instance ?? FindFirstObjectByType<PetStats>();
+            if (petStats != null)
+            {
+                if (isHardContainer)
+                {
+                    string emotion = FeedAppleVFX.NormalizeFoodItem(itemName) == "bottle" ? "sad" : "dizzy";
+                    petStats.ApplyInteractiveThrow(itemName, 0, -5, emotion);
+                }
+                else
+                {
+                    petStats.ApplyVisionReward(response);
+                }
+            }
+
             if (firebaseClient == null)
             {
                 firebaseClient = FirebaseRestClient.Instance ?? FindFirstObjectByType<FirebaseRestClient>();
             }
             if (firebaseClient == null) return;
 
-            if (applyStatsDirectly)
+            if (petStats == null && applyStatsDirectly)
             {
                 FirebasePetStatsDto stats = firebaseClient.LatestStats ?? FirebasePetStatsDto.CreateDefault();
-                stats.hunger = Mathf.Clamp(stats.hunger + Mathf.Max(0, response.hunger_restore), 0, 100);
-                stats.mood = Mathf.Clamp(stats.mood + Mathf.Max(0, response.mood_bonus), 0, 100);
-                stats.coin = Mathf.Max(0, stats.coin + Mathf.Max(0, response.coin_bonus));
-                stats.lastEmotion = "excited";
+                if (isHardContainer)
+                {
+                    stats.mood = Mathf.Clamp(stats.mood - 5, 0, 100);
+                    stats.lastEmotion = "dizzy";
+                }
+                else
+                {
+                    stats.hunger = Mathf.Clamp(stats.hunger + Mathf.Max(0, response.hunger_restore), 0, 100);
+                    stats.mood = Mathf.Clamp(stats.mood + Mathf.Max(0, response.mood_bonus), 0, 100);
+                    stats.coin = Mathf.Max(0, stats.coin + Mathf.Max(0, response.coin_bonus));
+                    stats.lastEmotion = "excited";
+                }
                 firebaseClient.SaveStats(stats, immediate: true);
             }
 

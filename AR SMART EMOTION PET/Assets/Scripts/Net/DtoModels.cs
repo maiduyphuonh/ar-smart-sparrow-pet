@@ -36,6 +36,11 @@ namespace ARSmartPet.Net
         public int hunger = 80;
         public int mood = 85;
         public int coin = 10;
+        public int apples = 2;
+        public int level = 1;
+        public int xp = 0;
+        public int bestRunnerScore = 0;
+        public int bestPeckScore = 0;
         public string lastEmotion = "happy";
         public string updatedAt;
 
@@ -46,6 +51,11 @@ namespace ARSmartPet.Net
                 hunger = 80,
                 mood = 85,
                 coin = 10,
+                apples = 2,
+                level = 1,
+                xp = 0,
+                bestRunnerScore = 0,
+                bestPeckScore = 0,
                 lastEmotion = "happy",
                 updatedAt = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ")
             };
