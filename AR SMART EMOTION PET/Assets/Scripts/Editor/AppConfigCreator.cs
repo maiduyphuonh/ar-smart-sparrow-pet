@@ -539,6 +539,27 @@ namespace ARSmartPet.Editor
             bannerText.fontStyle = FontStyle.Bold;
             StretchFull(bannerText.rectTransform, 14f);
 
+            // Khay điều khiển Cổng AR Portal (hiện phía trên ThrowTrayBar chỉ khi cổng đang mở)
+            GameObject portalBarObj = CreatePanel("PortalBar", safeObj.transform, new Color(0.11f, 0.12f, 0.24f, 0.84f), raycastTarget: true);
+            RectTransform portalBarRect = portalBarObj.GetComponent<RectTransform>();
+            portalBarRect.anchorMin = new Vector2(0f, 0f);
+            portalBarRect.anchorMax = new Vector2(1f, 0f);
+            portalBarRect.pivot = new Vector2(0.5f, 0f);
+            portalBarRect.anchoredPosition = new Vector2(0f, 234f);
+            portalBarRect.sizeDelta = new Vector2(-170f, 70f);
+
+            HorizontalLayoutGroup portalBarLayout = portalBarObj.AddComponent<HorizontalLayoutGroup>();
+            portalBarLayout.padding = new RectOffset(10, 10, 8, 8);
+            portalBarLayout.spacing = 12f;
+            portalBarLayout.childControlWidth = true;
+            portalBarLayout.childControlHeight = true;
+            portalBarLayout.childForceExpandWidth = true;
+            portalBarLayout.childForceExpandHeight = true;
+
+            Button portalScaleBtn = CreateButton("BtnPortalScale", portalBarObj.transform, "Cỡ: Sàn 1:1", new Color(0.22f, 0.46f, 0.64f, 1f), 22, builtinFont, out _);
+            Button portalTravelBtn = CreateButton("BtnPortalTravel", portalBarObj.transform, "Vào Rừng", new Color(0.18f, 0.68f, 0.42f, 1f), 22, builtinFont, out _);
+            portalBarObj.SetActive(false);
+
             // Khay 2 Ô Ném Vật gọn ngay phía trên BottomDock: Ô 1 Táo + Ô 2 Vật Random (có Icon trực quan)
             GameObject throwTrayObj = CreatePanel("ThrowTrayBar", safeObj.transform, new Color(0.08f, 0.14f, 0.16f, 0.76f), raycastTarget: true);
             RectTransform throwTrayRect = throwTrayObj.GetComponent<RectTransform>();
@@ -559,7 +580,7 @@ namespace ARSmartPet.Editor
             Button feedBtn = CreateButtonWithIcon("BtnThrowApple", throwTrayObj.transform, "Ném Táo (2)", new Color(0.92f, 0.34f, 0.26f, 1f), 24, builtinFont, out Image feedIconImg, out _);
             Button slot2Btn = CreateButtonWithIcon("BtnThrowRandom", throwTrayObj.transform, "Bóng Nước", new Color(0.20f, 0.62f, 0.90f, 1f), 24, builtinFont, out Image slot2IconImg, out _);
 
-            // BottomDock (Height 118) — 3 nút gọn
+            // BottomDock (Height 118) — 4 nút gọn đều
             GameObject dockObj = CreatePanel("BottomDock", safeObj.transform, new Color(0.08f, 0.14f, 0.16f, 0.76f), raycastTarget: true);
             RectTransform dockRect = dockObj.GetComponent<RectTransform>();
             dockRect.anchorMin = new Vector2(0f, 0f);
@@ -569,22 +590,28 @@ namespace ARSmartPet.Editor
             dockRect.sizeDelta = new Vector2(-36f, 118f);
 
             HorizontalLayoutGroup layout = dockObj.AddComponent<HorizontalLayoutGroup>();
-            layout.padding = new RectOffset(14, 14, 14, 14);
-            layout.spacing = 14f;
+            layout.padding = new RectOffset(12, 12, 14, 14);
+            layout.spacing = 10f;
             layout.childControlWidth = true;
             layout.childControlHeight = true;
             layout.childForceExpandWidth = true;
             layout.childForceExpandHeight = true;
 
-            Button locomotionBtn = CreateButton("BtnLocomotion", dockObj.transform, "Đi / Chạy", new Color(0.22f, 0.64f, 0.44f, 1f), 26, builtinFont, out _);
-            Button scanBtn = CreateButton("BtnScanAI", dockObj.transform, "Quét AI", new Color(0.14f, 0.70f, 0.58f, 1f), 26, builtinFont, out Text scanLabel);
-            Button miniGameBtn = CreateButton("BtnMiniGame", dockObj.transform, "Mini-Game", new Color(0.24f, 0.56f, 0.92f, 1f), 26, builtinFont, out _);
+            Button locomotionBtn = CreateButton("BtnLocomotion", dockObj.transform, "Đi / Chạy", new Color(0.22f, 0.64f, 0.44f, 1f), 23, builtinFont, out _);
+            Button scanBtn = CreateButton("BtnScanAI", dockObj.transform, "Quét AI", new Color(0.14f, 0.70f, 0.58f, 1f), 23, builtinFont, out Text scanLabel);
+            Button portalToggleBtn = CreateButton("BtnPortalAR", dockObj.transform, "Cổng AR", new Color(0.52f, 0.34f, 0.88f, 1f), 23, builtinFont, out _);
+            Button miniGameBtn = CreateButton("BtnMiniGame", dockObj.transform, "Mini-Game", new Color(0.24f, 0.56f, 0.92f, 1f), 23, builtinFont, out _);
+
+            ARPortalController portalCtrl = placer != null
+                ? (placer.GetComponent<ARPortalController>() ?? Undo.AddComponent<ARPortalController>(placer.gameObject))
+                : Object.FindFirstObjectByType<ARPortalController>();
 
             // Nối SerializedFields cho HUDController
             AssignObjectRef(hud, "petStats", petStats);
             AssignObjectRef(hud, "foodScanner", scanner);
             AssignObjectRef(hud, "placementController", placer);
             AssignObjectRef(hud, "firebaseClient", firebase);
+            AssignObjectRef(hud, "portalController", portalCtrl);
             AssignObjectRef(hud, "safeAreaRoot", safeRect);
             AssignObjectRef(hud, "hudContentRoot", safeObj);
             AssignObjectRef(hud, "hungerSlider", hungerSlider);
@@ -604,7 +631,11 @@ namespace ARSmartPet.Editor
             AssignObjectRef(hud, "locomotionButton", locomotionBtn);
             AssignObjectRef(hud, "scanFoodButton", scanBtn);
             AssignObjectRef(hud, "scanButtonLabel", scanLabel);
+            AssignObjectRef(hud, "portalToggleButton", portalToggleBtn);
             AssignObjectRef(hud, "miniGameButton", miniGameBtn);
+            AssignObjectRef(hud, "portalBarRoot", portalBarObj);
+            AssignObjectRef(hud, "portalScaleButton", portalScaleBtn);
+            AssignObjectRef(hud, "portalTravelButton", portalTravelBtn);
             AssignObjectRef(hud, "feedButton", feedBtn);
             AssignObjectRef(hud, "feedButtonIcon", feedIconImg);
             AssignObjectRef(hud, "throwSlot2Button", slot2Btn);

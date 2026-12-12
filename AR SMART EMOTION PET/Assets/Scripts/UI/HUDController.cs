@@ -24,6 +24,7 @@ namespace ARSmartPet.UI
         [SerializeField] private ARFoodScanner foodScanner;
         [SerializeField] private ARPlacementController placementController;
         [SerializeField] private FirebaseRestClient firebaseClient;
+        [SerializeField] private ARPortalController portalController;
 
         [Header("SafeArea & Root")]
         [SerializeField] private RectTransform safeAreaRoot;
@@ -47,11 +48,15 @@ namespace ARSmartPet.UI
         [SerializeField] private Text statusBannerText;
         [SerializeField] private CanvasGroup statusBannerGroup;
 
-        [Header("Bottom Action Dock (3 nút gọn)")]
+        [Header("Bottom Action Dock & Portal Controls")]
         [SerializeField] private Button locomotionButton;
         [SerializeField] private Button scanFoodButton;
         [SerializeField] private Text scanButtonLabel;
+        [SerializeField] private Button portalToggleButton;
         [SerializeField] private Button miniGameButton;
+        [SerializeField] private GameObject portalBarRoot;
+        [SerializeField] private Button portalScaleButton;
+        [SerializeField] private Button portalTravelButton;
 
         [Header("Khay 2 Ô Ném Vật (Táo + 1 Vật Random)")]
         [SerializeField] private Button feedButton;
@@ -66,6 +71,9 @@ namespace ARSmartPet.UI
         private Text _feedButtonLabel;
         private Text _locomotionLabel;
         private Text _muteLabel;
+        private Text _portalToggleLabel;
+        private Text _portalScaleLabel;
+        private Text _portalTravelLabel;
         private Text _slot2Label;
         private Image _slot2Image;
         private string _slot2Item = "waterball";
@@ -128,7 +136,7 @@ namespace ARSmartPet.UI
                     img.sprite = pillSp;
                     img.type = Image.Type.Sliced;
                 }
-                else if (n == "TopBar" || n == "StatusBanner" || n == "ThrowTrayBar" || n == "BottomDock" || n == "CoinBadge" || n == "LevelBadge")
+                else if (n == "TopBar" || n == "StatusBanner" || n == "ThrowTrayBar" || n == "PortalBar" || n == "BottomDock" || n == "CoinBadge" || n == "LevelBadge")
                 {
                     img.sprite = panelSp;
                     img.type = Image.Type.Sliced;
@@ -228,6 +236,7 @@ namespace ARSmartPet.UI
             if (foodScanner == null) foodScanner = ARFoodScanner.Instance ?? FindFirstObjectByType<ARFoodScanner>();
             if (placementController == null) placementController = FindFirstObjectByType<ARPlacementController>();
             if (firebaseClient == null) firebaseClient = FirebaseRestClient.Instance ?? FindFirstObjectByType<FirebaseRestClient>();
+            if (portalController == null) portalController = ARPortalController.Instance ?? FindFirstObjectByType<ARPortalController>();
         }
 
         private void BindButtons()
@@ -265,6 +274,24 @@ namespace ARSmartPet.UI
                 miniGameButton.onClick.RemoveListener(HandleMiniGameClicked);
                 miniGameButton.onClick.AddListener(HandleMiniGameClicked);
             }
+            if (portalToggleButton != null)
+            {
+                portalToggleButton.onClick.RemoveListener(HandlePortalToggleClicked);
+                portalToggleButton.onClick.AddListener(HandlePortalToggleClicked);
+                _portalToggleLabel = portalToggleButton.GetComponentInChildren<Text>(true);
+            }
+            if (portalScaleButton != null)
+            {
+                portalScaleButton.onClick.RemoveListener(HandlePortalScaleClicked);
+                portalScaleButton.onClick.AddListener(HandlePortalScaleClicked);
+                _portalScaleLabel = portalScaleButton.GetComponentInChildren<Text>(true);
+            }
+            if (portalTravelButton != null)
+            {
+                portalTravelButton.onClick.RemoveListener(HandlePortalTravelClicked);
+                portalTravelButton.onClick.AddListener(HandlePortalTravelClicked);
+                _portalTravelLabel = portalTravelButton.GetComponentInChildren<Text>(true);
+            }
             if (throwSlot2Button != null)
             {
                 _slot2Label = throwSlot2Button.GetComponentInChildren<Text>(true);
@@ -296,6 +323,8 @@ namespace ARSmartPet.UI
                 foodScanner.OnStatusChanged += HandleScannerStatusChanged;
                 foodScanner.OnScanCompleted -= HandleScanCompleted;
                 foodScanner.OnScanCompleted += HandleScanCompleted;
+                foodScanner.OnPendingThrowResolved -= HandlePendingThrowResolved;
+                foodScanner.OnPendingThrowResolved += HandlePendingThrowResolved;
             }
             if (placementController != null)
             {
@@ -314,6 +343,17 @@ namespace ARSmartPet.UI
                 audio.OnMuteChanged += RefreshMuteLabel;
                 RefreshMuteLabel(audio.IsMuted);
             }
+            if (portalController != null)
+            {
+                portalController.OnPortalOpenChanged -= HandlePortalStateChanged;
+                portalController.OnPortalOpenChanged += HandlePortalStateChanged;
+                portalController.OnInsideStateChanged -= HandlePortalStateChanged;
+                portalController.OnInsideStateChanged += HandlePortalStateChanged;
+                portalController.OnScaleModeChanged -= HandlePortalScaleModeChanged;
+                portalController.OnScaleModeChanged += HandlePortalScaleModeChanged;
+                portalController.OnPortalFeedback -= ShowBannerMessage;
+                portalController.OnPortalFeedback += ShowBannerMessage;
+            }
             SubscribePetEvents();
         }
 
@@ -324,9 +364,17 @@ namespace ARSmartPet.UI
             {
                 foodScanner.OnStatusChanged -= HandleScannerStatusChanged;
                 foodScanner.OnScanCompleted -= HandleScanCompleted;
+                foodScanner.OnPendingThrowResolved -= HandlePendingThrowResolved;
             }
             if (placementController != null) placementController.OnPetPlaced -= HandlePetPlaced;
             if (firebaseClient != null) firebaseClient.OnSyncStatusChanged -= HandleSyncStatusChanged;
+            if (portalController != null)
+            {
+                portalController.OnPortalOpenChanged -= HandlePortalStateChanged;
+                portalController.OnInsideStateChanged -= HandlePortalStateChanged;
+                portalController.OnScaleModeChanged -= HandlePortalScaleModeChanged;
+                portalController.OnPortalFeedback -= ShowBannerMessage;
+            }
             if (PetAudioManager.Instance != null) PetAudioManager.Instance.OnMuteChanged -= RefreshMuteLabel;
             UnsubscribePetEvents();
         }
@@ -369,11 +417,12 @@ namespace ARSmartPet.UI
             UpdateScanButtonState(foodScanner != null && foodScanner.IsScanning);
             SubscribePetEvents();
             RefreshThrowSlotVisuals();
+            RefreshPortalUi();
 
             bool hasPet = placementController != null && placementController.SpawnedPet != null;
             ShowBannerMessage(hasPet
-                ? "Chạm chim = Vui/Nhảy | Vuốt ↑ = Bay | ←/→ = Xoay | ↓ = Lộn"
-                : "Quét mặt bàn thật và chạm màn hình để đặt chú chim Pip.");
+                ? "Quay sang phải gặp Pip, hoặc bước xuyên Cổng AR để Pip bay dẫn đường!"
+                : "Quét mặt bàn/sàn thật và chạm để đặt Cổng AR (khu của Pip ở bên phải cổng).");
         }
 
         private void HandleStatsChanged(FirebasePetStatsDto stats)
@@ -471,11 +520,57 @@ namespace ARSmartPet.UI
                     ? response.food_label_vi
                     : response.food_item;
                 int pct = Mathf.RoundToInt(Mathf.Clamp01(response.confidence) * 100f);
-                ShowBannerMessage($"AI nhận diện: {foodName} ({pct}%) +{response.hunger_restore} No, +{response.coin_bonus} Xu!");
+                if (ARPetController.Instance != null)
+                {
+                    if (ARFoodScanner.IsHardDrinkContainer(response.food_item))
+                    {
+                        ShowBannerMessage($"AI thấy {foodName} ({pct}%)! Vuốt lên về phía Pip để chọi thử xem!");
+                    }
+                    else
+                    {
+                        ShowBannerMessage($"AI thấy {foodName} ({pct}%)! Vuốt lên về phía Pip để ném cho ăn!");
+                    }
+                }
+                else
+                {
+                    ShowBannerMessage($"AI thấy {foodName} ({pct}%)! Đặt Pip lên bàn trước rồi vuốt ném nhé!");
+                }
             }
             else
             {
-                ShowBannerMessage("AI chưa thấy đồ ăn — hãy đưa lại gần hơn hoặc bấm Cho Ăn.");
+                string msg = !string.IsNullOrWhiteSpace(response.message)
+                    ? response.message
+                    : "AI chưa thấy đồ ăn — hãy đưa lại gần hơn hoặc bấm Cho Ăn.";
+                ShowBannerMessage(msg);
+            }
+        }
+
+        private void HandlePendingThrowResolved(VisionResponseDto response, bool hit)
+        {
+            if (response == null) return;
+            string foodName = !string.IsNullOrWhiteSpace(response.food_label_vi)
+                ? response.food_label_vi
+                : response.food_item;
+
+            if (hit)
+            {
+                string normalizedItem = FeedAppleVFX.NormalizeFoodItem(response.food_item);
+                if (normalizedItem == "bottle")
+                {
+                    ShowBannerMessage($"Chọi trúng {foodName}! Pip ngã ngửa luôn rồi (-5 Vui)!");
+                }
+                else if (normalizedItem == "cup")
+                {
+                    ShowBannerMessage($"Chọi trúng {foodName}! Pip bị choáng quay cuồng (-5 Vui)!");
+                }
+                else
+                {
+                    ShowBannerMessage($"Pip đã ăn {foodName}! +{response.hunger_restore} No, +{response.mood_bonus} Vui, +{response.coin_bonus} Xu!");
+                }
+            }
+            else
+            {
+                ShowBannerMessage($"Ném hụt {foodName} rồi! Vuốt hướng lên về phía Pip để ném lại nhé!");
             }
         }
 
@@ -483,15 +578,18 @@ namespace ARSmartPet.UI
         {
             if (spawnedPet != null)
             {
-                SubscribePetEvents();
-                ShowBannerMessage("Chạm chim = Vui/Nhảy | Vuốt ↑ = Bay | ←/→ = Xoay | ↓ = Lộn");
+                ResolveReferences();
+                SubscribeEvents();
+                RefreshPortalUi();
+                ShowBannerMessage("Quay sang phải để gặp Pip, hoặc đi xuyên Cổng AR vào rừng!");
                 petStats?.SyncPetIdleExpression();
             }
             else
             {
                 UnsubscribePetEvents();
                 HandleLocomotionChanged(LocomotionMode.None);
-                ShowBannerMessage("Quét mặt bàn thật và chạm màn hình để đặt lại Pip.");
+                RefreshPortalUi();
+                ShowBannerMessage("Quét mặt bàn/sàn thật và chạm để đặt lại Cổng AR & Pip.");
             }
         }
 
@@ -499,6 +597,7 @@ namespace ARSmartPet.UI
         {
             PetAudioManager.EnsureInstance().PlayUiClick();
             ResolveReferences();
+            foodScanner?.CancelPendingFood(silent: true);
             placementController?.ResetPlacement();
         }
 
@@ -570,6 +669,12 @@ namespace ARSmartPet.UI
         {
             PetAudioManager.EnsureInstance().PlayUiClick();
             ResolveReferences();
+            foodScanner?.CancelPendingFood(silent: true);
+
+            if (portalController != null && portalController.IsInsidePortal)
+            {
+                portalController.ExitPortalImmediate();
+            }
 
             if (OnMiniGameRequested != null)
             {
@@ -578,6 +683,62 @@ namespace ARSmartPet.UI
             }
 
             ShowBannerMessage("Menu Mini-Game chưa được gắn trong Scene.");
+        }
+
+        private void HandlePortalToggleClicked()
+        {
+            PetAudioManager.EnsureInstance().PlayUiClick();
+            ResolveReferences();
+            if (portalController == null)
+            {
+                portalController = ARPortalController.EnsureInstance();
+                SubscribeEvents();
+            }
+            portalController.TogglePortal();
+            RefreshPortalUi();
+        }
+
+        private void HandlePortalScaleClicked()
+        {
+            PetAudioManager.EnsureInstance().PlayUiClick();
+            ResolveReferences();
+            portalController?.CycleScaleMode();
+            RefreshPortalUi();
+        }
+
+        private void HandlePortalTravelClicked()
+        {
+            PetAudioManager.EnsureInstance().PlayUiClick();
+            ResolveReferences();
+            portalController?.ToggleQuickEnterExit();
+            RefreshPortalUi();
+        }
+
+        private void HandlePortalStateChanged(bool _) => RefreshPortalUi();
+        private void HandlePortalScaleModeChanged(PortalScaleMode _) => RefreshPortalUi();
+
+        private void RefreshPortalUi()
+        {
+            bool isOpen = portalController != null && portalController.IsPortalOpen;
+            bool isInside = portalController != null && portalController.IsInsidePortal;
+            PortalScaleMode mode = portalController != null ? portalController.ScaleMode : PortalScaleMode.FloorWalkIn;
+
+            if (portalBarRoot != null && portalBarRoot.activeSelf != isOpen)
+            {
+                portalBarRoot.SetActive(isOpen);
+            }
+            if (_portalToggleLabel != null)
+            {
+                _portalToggleLabel.text = isOpen ? "Đóng Cổng" : "Cổng AR";
+            }
+            if (_portalScaleLabel != null)
+            {
+                _portalScaleLabel.text = mode == PortalScaleMode.FloorWalkIn ? "Cỡ: Sàn 1:1" : "Cỡ: Bàn Mini";
+            }
+            if (_portalTravelLabel != null)
+            {
+                _portalTravelLabel.text = isInside ? "Ra Ngoài" : "Vào Rừng";
+            }
         }
 
         private void HandleLocomotionClicked()

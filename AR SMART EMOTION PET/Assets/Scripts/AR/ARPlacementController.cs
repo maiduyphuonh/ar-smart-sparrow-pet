@@ -31,9 +31,11 @@ namespace ARSmartPet.AR
         [SerializeField] private bool detectVerticalPlanes = true;
         [SerializeField] private bool allowInfinitePlaneRaycast = true;
 
-        [Header("Thẩm Mỹ & Ẩn Lưới Vàng")]
+        [Header("Thẩm Mỹ, Cổng AR & Ẩn Lưới Vàng")]
         [SerializeField] private bool hidePlanesAfterPlace = true;
         [SerializeField] private bool autoAttachVisualHelpers = true;
+        [Tooltip("Mở Cổng AR ngay tại điểm chạm đầu tiên và đặt khu vực của Pip ở bên phải cổng.")]
+        [SerializeField] private bool spawnPortalWithPetOnPlace = true;
         [Tooltip("Tắt (mặc định) để chú chim đứng cố định sau khi đặt. Chỉ đổi chỗ khi bấm nút 'Đặt lại chỗ'.")]
         [SerializeField] private bool allowTapToReposition = false;
         [SerializeField] private ARPlaneManager planeManager;
@@ -184,6 +186,8 @@ namespace ARSmartPet.AR
         public void ResetPlacement()
         {
             _ignoreTouchUntilFrame = Time.frameCount + 1;
+            ARFoodScanner.Instance?.CancelPendingFood(silent: true);
+            ARPortalController.Instance?.ClosePortal();
             if (_spawnedPet != null)
             {
                 Destroy(_spawnedPet);
@@ -192,6 +196,18 @@ namespace ARSmartPet.AR
             }
             SetPlanesVisible(true);
             OnPetPlaced?.Invoke(null);
+        }
+
+        public bool TryRaycastCenterPlane(out Vector3 worldPoint)
+        {
+            Vector2 center = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
+            if (RaycastArPlane(center, out ARRaycastHit hit))
+            {
+                worldPoint = hit.pose.position;
+                return true;
+            }
+            worldPoint = Vector3.zero;
+            return false;
         }
 
         private void Update()
@@ -239,6 +255,30 @@ namespace ARSmartPet.AR
             float heldDuration = Time.time - _gestureStartTime;
             Vector2 delta = pointerPos - _gestureStartPos;
 
+            ARFoodScanner foodScanner = ARFoodScanner.Instance;
+            if (foodScanner != null && foodScanner.HasPendingFood)
+            {
+                if (_isFireflyMode)
+                {
+                    _isFireflyMode = false;
+                    _petController?.StopFireflyChase();
+                }
+
+                if (isEnded)
+                {
+                    if (foodScanner.IsAwaitingSwipeThrow && delta.magnitude >= 40f)
+                    {
+                        foodScanner.TryThrowPendingFood(_gestureStartPos, delta);
+                    }
+                    else if (delta.magnitude < 40f)
+                    {
+                        HandleTapOnPetOrPlane(pointerPos);
+                    }
+                    _trackingGesture = false;
+                }
+                return;
+            }
+
             // 1. Vuốt nhanh (< 0.24s) -> Swipe (Fly / Spin / Roll)
             if (!_isFireflyMode && !_gestureTriggeredSwipe && heldDuration < 0.24f && delta.magnitude >= SwipeThresholdPx)
             {
@@ -246,8 +286,12 @@ namespace ARSmartPet.AR
                 _petController?.HandleSwipeGesture(delta);
             }
 
-            // 2. Chạm giữ >= 0.22s trên mặt bàn -> Chiếu Đom Đóm 3D (AR Firefly Chase)
-            if (!_gestureTriggeredSwipe && !_isFireflyMode && heldDuration >= FireflyHoldSeconds)
+            // 2. Chạm giữ >= 0.22s trên mặt bàn -> Chiếu Đom Đóm 3D (chỉ bật khi sân chơi ngoài bàn đang mở)
+            if (!_gestureTriggeredSwipe &&
+                !_isFireflyMode &&
+                _petController != null &&
+                _petController.HasOutsidePlayground &&
+                heldDuration >= FireflyHoldSeconds)
             {
                 _isFireflyMode = true;
             }
@@ -324,12 +368,19 @@ namespace ARSmartPet.AR
 
         private void HandleTapOnPetOrPlane(Vector2 touchPos)
         {
-            // ƯU TIÊN 1: Kiểm tra xem ngón tay có chạm trúng vật thể tương tác (Táo trên cây / Bọ / Bóng) hoặc thân chim không
+            // ƯU TIÊN 1: Kiểm tra xem ngón tay có chạm trúng vật thể tương tác trong vườn (Táo trên cao / Hoa Đom Đóm / Bóng / Hồ / Rương) hoặc thân chim không
             if (_spawnedPet != null && _arCamera != null)
             {
                 Ray ray = _arCamera.ScreenPointToRay(touchPos);
-                if (Physics.Raycast(ray, out RaycastHit physHit, 10f))
+                if (Physics.Raycast(ray, out RaycastHit physHit, 12f))
                 {
+                    var portalItem = physHit.collider.GetComponentInParent<ARPortalInteractable>();
+                    if (portalItem != null)
+                    {
+                        portalItem.TriggerTap();
+                        return;
+                    }
+
                     var interactable = physHit.collider.GetComponentInParent<ARTableInteractable>();
                     if (interactable != null)
                     {
@@ -344,26 +395,29 @@ namespace ARSmartPet.AR
                         return;
                     }
                 }
-            }
 
-            // Gọi lại gần (Come Here): nếu đang đứng xa chim >= 1.15m và chạm vào mặt bàn gần mình -> chim bay tiến lại gần
-            if (_spawnedPet != null && _petController != null && _arCamera != null)
-            {
-                float camToPet = Vector3.Distance(_arCamera.transform.position, _spawnedPet.transform.position);
-                if (camToPet >= 1.15f && TryRaycastTablePoint(touchPos, out Vector3 tablePoint))
+                // ƯU TIÊN 2: Bấm xuống bãi cỏ trong khu vườn AR Portal -> Pip đi bộ / chạy tới đúng điểm vừa bấm
+                if (ARPortalController.Instance != null &&
+                    ARPortalController.Instance.IsInsidePortal &&
+                    ARPortalController.Instance.TryHandleGardenGroundTap(ray))
                 {
-                    float camToHit = Vector3.Distance(_arCamera.transform.position, tablePoint);
-                    if (camToHit < camToPet - 0.20f)
-                    {
-                        _petController.ComeHereTo(tablePoint);
-                        return;
-                    }
+                    return;
                 }
             }
 
-            // Nếu đã đặt chim và đang khóa vị trí cố định -> không tự di chuyển khi chạm màn hình ở cự ly gần
-            if (_spawnedPet != null && !allowTapToReposition)
+            // ƯU TIÊN 3: Ở ngoài cổng, bấm xuống mặt bàn / mặt sàn -> Pip đi bộ / chạy lại chỗ vừa bấm (thay cho lắc máy)
+            if (_spawnedPet != null && _petController != null && !allowTapToReposition)
             {
+                if (TryRaycastTablePoint(touchPos, out Vector3 tablePoint))
+                {
+                    Vector3 petPos = _spawnedPet.transform.position;
+                    Vector3 clampedTarget = Vector3.MoveTowards(
+                        petPos,
+                        new Vector3(tablePoint.x, petPos.y, tablePoint.z),
+                        3.2f
+                    );
+                    _petController.WalkOrRunToPoint(clampedTarget);
+                }
                 return;
             }
 
@@ -390,38 +444,14 @@ namespace ARSmartPet.AR
 
                 if (_spawnedPet == null)
                 {
-                    if (petPrefab == null)
+                    if (spawnPortalWithPetOnPlace)
                     {
-                        Debug.LogWarning("[ARPlacement] Chưa gắn Pet Prefab vào ARPlacementController!");
+                        ARPortalController portal = ARPortalController.EnsureInstance();
+                        portal.OpenPortalAtPose(hitPose.position, uprightRot, spawnRightPetIfMissing: true);
                         return;
                     }
 
-                    _spawnedPet = Instantiate(petPrefab, hitPose.position, uprightRot);
-                    _spawnedPet.transform.localScale = defaultScale;
-
-                    // Tự động gắn ARPetController nếu prefab gốc chưa có
-                    _petController = _spawnedPet.GetComponent<ARPetController>();
-                    if (_petController == null)
-                    {
-                        _petController = _spawnedPet.AddComponent<ARPetController>();
-                    }
-
-                    _petController.LookAtCamera();
-                    _petController.PlayAnim("Jump", 1.5f);
-                    _petController.SetEye("Eyes_Happy");
-                    _petController.BurstHearts(10);
-                    PetAudioManager.EnsureInstance().PlayPlacePet();
-
-                    if (hidePlanesAfterPlace)
-                    {
-                        SetPlanesVisible(false);
-                    }
-                    else if (placementReticle != null)
-                    {
-                        placementReticle.SetVisible(false);
-                    }
-
-                    OnPetPlaced?.Invoke(_spawnedPet);
+                    SpawnPetInternal(hitPose.position, uprightRot);
                 }
                 else if (allowTapToReposition)
                 {
@@ -431,6 +461,64 @@ namespace ARSmartPet.AR
                     _petController?.PlayAnim("Bounce", 1.2f);
                 }
             }
+        }
+
+        /// <summary>
+        /// Sinh khu vực chú chim (Sparrow + ARTablePlayground) tại vị trí do ARPortalController chỉ định (bên phải cổng).
+        /// </summary>
+        public bool SpawnPetFromPortal(Vector3 worldPos)
+        {
+            if (_spawnedPet != null) return true;
+            if (_arCamera == null) _arCamera = Camera.main;
+
+            Quaternion uprightRot = Quaternion.identity;
+            if (_arCamera != null)
+            {
+                Vector3 toCam = _arCamera.transform.position - worldPos;
+                toCam.y = 0f;
+                if (toCam.sqrMagnitude > 0.001f)
+                {
+                    uprightRot = Quaternion.LookRotation(toCam.normalized, Vector3.up);
+                }
+            }
+
+            return SpawnPetInternal(worldPos, uprightRot);
+        }
+
+        private bool SpawnPetInternal(Vector3 worldPos, Quaternion uprightRot)
+        {
+            if (petPrefab == null)
+            {
+                Debug.LogWarning("[ARPlacement] Chưa gắn Pet Prefab vào ARPlacementController!");
+                return false;
+            }
+
+            _spawnedPet = Instantiate(petPrefab, worldPos, uprightRot);
+            _spawnedPet.transform.localScale = defaultScale;
+
+            _petController = _spawnedPet.GetComponent<ARPetController>();
+            if (_petController == null)
+            {
+                _petController = _spawnedPet.AddComponent<ARPetController>();
+            }
+
+            _petController.LookAtCamera();
+            _petController.PlayAnim("Jump", 1.5f);
+            _petController.SetEye("Eyes_Happy");
+            _petController.BurstHearts(10);
+            PetAudioManager.EnsureInstance().PlayPlacePet();
+
+            if (hidePlanesAfterPlace)
+            {
+                SetPlanesVisible(false);
+            }
+            else if (placementReticle != null)
+            {
+                placementReticle.SetVisible(false);
+            }
+
+            OnPetPlaced?.Invoke(_spawnedPet);
+            return true;
         }
 
         private bool TryGetActivePointer(out Vector2 screenPos, out int fingerId, out bool isBegan, out bool isEnded)

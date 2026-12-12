@@ -85,3 +85,10 @@ Thumbs.db
 serviceAccountKey*.json
 GoogleService-Info.plist
 google-services.json
+
+# ==========================================
+# Local Screenshots & Release Archives
+# ==========================================
+Ảnh game/
+ARSmartSparrowPet_*.zip
+*.unitypackage

@@ -43,9 +43,9 @@ namespace ARSmartPet.AR
         [SerializeField] private float sleepAfterIdleSeconds = 20f;
 
         [Header("Follow & Peek-a-Boo (Khoảng cách Camera AR)")]
+        [SerializeField] private bool enableOutsideTablePlayground = false;
         [SerializeField] private float comeHereMinDistance = 1.15f;
         [SerializeField] private float peekTriggerDistance = 0.42f;
-        [SerializeField] private float shakeThreshold = 0.45f;
 
         private PetAnimationStateMachine _animMachine;
         private FaceShapekeyController _faceController;
@@ -62,6 +62,9 @@ namespace ARSmartPet.AR
         private Coroutine _fireflyRoutine;
         private Vector3 _homePosition;
         private bool _hasHomePosition;
+        private Vector3 _outsideHomePosition;
+        private bool _hasOutsideHome;
+        private bool _isInPortal;
         private bool _autonomyPaused;
         private float _nextAutonomyTime;
         private float _lastInteractionTime;
@@ -76,13 +79,12 @@ namespace ARSmartPet.AR
         private float _fireflyCatchCooldownUntil;
         private bool _wasOutsidePeekZone;
         private float _peekCooldownUntil;
-        private float _shakeCooldownUntil;
-        private Vector3 _lastAccelSample;
-        private bool _hasAccelSample;
         private LocomotionMode _locomotionMode = LocomotionMode.None;
 
         public LocomotionMode CurrentLocomotion => _locomotionMode;
         public bool IsKnockedOut => _isKnockedOut;
+        public bool IsInPortal => _isInPortal;
+        public bool HasOutsidePlayground => _playground != null && !_isInPortal;
 
         public bool IsBusy =>
             (_feedVfx != null && _feedVfx.IsFeeding) ||
@@ -109,7 +111,6 @@ namespace ARSmartPet.AR
             _homePosition = transform.position;
             _hasHomePosition = true;
             _lastInteractionTime = Time.time;
-            EnableAccelerometerIfPresent();
             ScheduleNextAutonomy();
         }
 
@@ -199,19 +200,35 @@ namespace ARSmartPet.AR
             {
                 _auraRing = gameObject.AddComponent<PetAuraRing>();
             }
-            if (GetComponent<PetDioramaDecorator>() == null)
-            {
-                gameObject.AddComponent<PetDioramaDecorator>();
-            }
             _feedVfx = GetComponent<FeedAppleVFX>();
             if (_feedVfx == null)
             {
                 _feedVfx = gameObject.AddComponent<FeedAppleVFX>();
             }
-            _playground = GetComponent<ARTablePlayground>();
-            if (_playground == null)
+
+            if (enableOutsideTablePlayground)
             {
-                _playground = gameObject.AddComponent<ARTablePlayground>();
+                if (GetComponent<PetDioramaDecorator>() == null)
+                {
+                    gameObject.AddComponent<PetDioramaDecorator>();
+                }
+                _playground = GetComponent<ARTablePlayground>();
+                if (_playground == null)
+                {
+                    _playground = gameObject.AddComponent<ARTablePlayground>();
+                }
+            }
+            else
+            {
+                var existingDiorama = GetComponent<PetDioramaDecorator>();
+                if (existingDiorama != null) existingDiorama.enabled = false;
+                var existingPlayground = GetComponent<ARTablePlayground>();
+                if (existingPlayground != null)
+                {
+                    existingPlayground.SetPlaygroundVisible(false);
+                    existingPlayground.enabled = false;
+                }
+                _playground = null;
             }
         }
 
@@ -408,13 +425,16 @@ namespace ARSmartPet.AR
         {
             _homePosition = worldPos;
             _hasHomePosition = true;
-            _playground?.SetArenaCenter(worldPos);
+            if (!_isInPortal)
+            {
+                _playground?.SetArenaCenter(worldPos);
+            }
         }
 
         public void SetAutonomyPaused(bool paused)
         {
             _autonomyPaused = paused;
-            _playground?.SetPlaygroundVisible(!paused);
+            _playground?.SetPlaygroundVisible(!paused && !_isInPortal);
             if (paused)
             {
                 SetLocomotion(LocomotionMode.None);
@@ -1104,6 +1124,74 @@ namespace ARSmartPet.AR
             );
         }
 
+        /// <summary>
+        /// Vị trí tâm mỏ/đầu chim dùng để kiểm tra ném trúng thức ăn 3D từ luồng Quét AI.
+        /// </summary>
+        public Vector3 GetFoodTargetWorldPosition()
+        {
+            if (_feedVfx == null)
+            {
+                _feedVfx = gameObject.AddComponent<FeedAppleVFX>();
+            }
+            return _feedVfx.MouthWorldPosition;
+        }
+
+        /// <summary>
+        /// Kích hoạt phản ứng khi người chơi vuốt ném trúng món 3D từ Quét AI:
+        /// - Đồ ăn (apple/banana/orange/sandwich/cake): Pip ăn ngon và thả tim.
+        /// - Chai nước (bottle): Pip bị chọi ngã ngửa.
+        /// - Ly nước (cup): Pip bị chọi choáng váng quay cuồng.
+        /// </summary>
+        public void OnThrownFoodHit(string animationName, string eyeName, string speechMessage, string foodItem = "apple")
+        {
+            MarkInteracted();
+            _isKnockedOut = false;
+            _rockHitCount = 0;
+            SetLocomotion(LocomotionMode.None);
+            LookAtCamera();
+            ScheduleNextAutonomy();
+
+            if (_feedVfx == null)
+            {
+                _feedVfx = gameObject.AddComponent<FeedAppleVFX>();
+            }
+
+            string normalizedItem = FeedAppleVFX.NormalizeFoodItem(foodItem);
+            _feedVfx.EmitCrumbBurstAt(_feedVfx.MouthWorldPosition, normalizedItem, 16);
+
+            if (normalizedItem == "bottle")
+            {
+                PlayAnim("Death", 3.5f);
+                SetEye("Eyes_Dead");
+                Shake();
+                PetAudioManager.Instance?.PlayHit();
+                PetAudioManager.Instance?.PlayKnockout();
+                Speak("Á! Chọi chai nước trúng đầu Pip ngã ngửa luôn rồi!", 3.5f);
+                return;
+            }
+
+            if (normalizedItem == "cup")
+            {
+                PlayAnim("Hit", 2.5f);
+                SetEye("Eyes_Spin");
+                Shake();
+                PetAudioManager.Instance?.PlayHit();
+                Speak("Ối! Chọi cái ly làm Pip choáng váng quay cuồng luôn!", 3.5f);
+                return;
+            }
+
+            string animToPlay = string.IsNullOrWhiteSpace(animationName) ? "Eat" : animationName;
+            string eyeToShow = string.IsNullOrWhiteSpace(eyeName) ? "Eyes_Excited" : eyeName;
+            string speech = string.IsNullOrWhiteSpace(speechMessage) ? "Chíp chíp! Ngon quá đi!" : speechMessage;
+
+            PlayAnim(animToPlay, 2.5f);
+            SetEye(eyeToShow);
+            BurstHearts(10);
+            PetAudioManager.Instance?.PlayEatCrunch();
+            PetAudioManager.Instance?.PlayChirp(excited: true);
+            Speak(speech, 3.5f);
+        }
+
         private void EmitFeedback(string msg)
         {
             if (!string.IsNullOrEmpty(msg))
@@ -1113,46 +1201,51 @@ namespace ARSmartPet.AR
         }
 
         /// <summary>
-        /// Chạm vào Quả Táo trên cây to: chim chạy Run tới dưới tán cây, bật nhảy/bay lên mổ ăn trực tiếp quả Táo!
+        /// Chạm vào Quả Táo trên cây cao (trong khu vườn hoặc sân chơi): chim chạy tới dưới bóng quả táo rồi nhảy bật vút lên ăn trực tiếp!
         /// </summary>
-        public void ChaseAndJumpEatTreeApple(Vector3 appleWorldPos, Action onAppleBitten)
+        public void ChaseAndJumpEatTreeApple(Vector3 appleWorldPos, Action onAppleBitten, bool isGolden = false)
         {
+            if (_isKnockedOut || _autonomyPaused) return;
             MarkInteracted();
             _isPeeking = false;
             SetLocomotion(LocomotionMode.None);
+            StopMotionRoutines();
             ScheduleNextAutonomy();
 
-            if (_chaseRoutine != null) StopCoroutine(_chaseRoutine);
-            _chaseRoutine = StartCoroutine(JumpEatTreeAppleRoutine(appleWorldPos, onAppleBitten));
+            _chaseRoutine = StartCoroutine(JumpEatTreeAppleRoutine(appleWorldPos, onAppleBitten, isGolden));
         }
 
-        private IEnumerator JumpEatTreeAppleRoutine(Vector3 appleWorldPos, Action onAppleBitten)
+        private IEnumerator JumpEatTreeAppleRoutine(Vector3 appleWorldPos, Action onAppleBitten, bool isGolden)
         {
             float baseY = _hasHomePosition ? _homePosition.y : transform.position.y;
             Vector3 underApple = new Vector3(appleWorldPos.x, baseY, appleWorldPos.z);
+            float flatDist = Vector3.Distance(new Vector3(transform.position.x, baseY, transform.position.z), underApple);
+            float moveSpeed = Mathf.Max(runSpeed * 1.4f, Mathf.Clamp(flatDist * 0.95f, 0.70f, 2.15f));
 
             LookAtWorldFlat(underApple);
-            PlayAnim("Run", 3.0f, loopAsIdle: true);
+            PlayAnim(flatDist > 0.75f ? "Run" : "Walk", 3.5f, loopAsIdle: true);
             SetEye("Eyes_LookUp");
 
             float elapsed = 0f;
-            while (elapsed < 2.2f && Vector3.Distance(transform.position, underApple) > 0.16f)
+            while (elapsed < 3.6f && Vector3.Distance(transform.position, underApple) > 0.14f)
             {
                 elapsed += Time.deltaTime;
                 LookAtWorldFlat(underApple);
-                transform.position = Vector3.MoveTowards(transform.position, underApple, runSpeed * 1.25f * Time.deltaTime);
-                PetAudioManager.Instance?.PlayFootstep(fastRun: true);
+                transform.position = Vector3.MoveTowards(transform.position, underApple, moveSpeed * Time.deltaTime);
+                PetAudioManager.Instance?.PlayFootstep(fastRun: flatDist > 0.75f);
                 yield return null;
             }
 
-            // Bật nhảy / vỗ cánh bay lên đúng tầm quả táo trên cành!
+            // Nhảy bật / vỗ cánh vút lên đúng độ cao của quả táo trên cành cao (hỗ trợ cả cây lớn 1.5m+ trong khu vườn)
             Vector3 leapStart = transform.position;
-            float peakHeight = Mathf.Clamp(appleWorldPos.y - baseY - 0.06f, 0.18f, 0.48f);
-            PlayAnim("Fly", 0.65f);
+            float peakHeight = Mathf.Clamp(appleWorldPos.y - baseY - 0.05f, 0.22f, 1.75f);
+            float leapDur = Mathf.Clamp(0.40f + peakHeight * 0.22f, 0.42f, 0.82f);
+
+            PlayAnim(peakHeight > 0.55f ? "Fly" : "Jump", leapDur + 0.15f);
             SetEye("Eyes_Excited");
             PetAudioManager.Instance?.PlayJump(true);
+            if (peakHeight > 0.55f) PetAudioManager.Instance?.PlayWingFlap();
 
-            float leapDur = 0.42f;
             float tAcc = 0f;
             bool bitten = false;
             while (tAcc < leapDur)
@@ -1167,6 +1260,7 @@ namespace ARSmartPet.AR
                 {
                     bitten = true;
                     onAppleBitten?.Invoke();
+                    _feedVfx?.EmitCrumbBurstAt(appleWorldPos, "apple", 12);
                     PlayAnim("Attack", 0.40f);
                     PetAudioManager.Instance?.PlayPeck();
                 }
@@ -1174,25 +1268,39 @@ namespace ARSmartPet.AR
             }
 
             transform.position = underApple;
+            if (_isInPortal)
+            {
+                _homePosition = underApple;
+                _hasHomePosition = true;
+            }
             LookAtCamera();
             PlayAnim("Eat", 2.0f);
             SetEye("Eyes_Happy");
             BurstHearts(10);
             PetAudioManager.Instance?.PlayEatCrunch();
-            PetAudioManager.Instance?.PlayPickup(false);
+            PetAudioManager.Instance?.PlayPickup(rare: isGolden);
 
-            bool isFull = PetStats.Instance != null && PetStats.Instance.Hunger >= 95;
-            if (isFull)
+            if (isGolden)
             {
-                PetStats.Instance?.ApplyForageOrPlayReward(0, 3, 2, 1, "forage", "tree_apple_stored");
-                Speak("No căng rồi! Pip nhảy hái cất +1 Táo vào kho (+2 Xu)!", 3.2f);
-                EmitFeedback("Pip nhảy hái Táo trên cây: +1 Táo vào kho, +2 Xu, +3 Vui vẻ!");
+                PetStats.Instance?.ApplyForageOrPlayReward(15, 5, 0, 1, "portal_apple", "golden_apple");
+                Speak("Măm măm! Pip nhảy vút lên hái Táo Vàng thơm ngọt (+15 No, +1 Táo)!", 3.2f);
+                EmitFeedback("Cây Táo Vàng: Pip nhảy lên ăn +15 Độ no, +1 Táo vào kho, +5 Vui vẻ!");
             }
             else
             {
-                PetStats.Instance?.ApplyForageOrPlayReward(10, 3, 2, 0, "forage", "tree_apple_eaten");
-                Speak("Chíp chíp! Tự nhảy lên cây ăn táo tươi ngon quá!", 3.2f);
-                EmitFeedback("Pip nhảy ăn Táo trên cây: +10 Độ no, +2 Xu, +3 Vui vẻ!");
+                bool isFull = PetStats.Instance != null && PetStats.Instance.Hunger >= 95;
+                if (isFull)
+                {
+                    PetStats.Instance?.ApplyForageOrPlayReward(0, 4, 0, 1, "portal_apple", "red_apple_stored");
+                    Speak("No căng rồi! Pip nhảy lên hái cất +1 Táo Đỏ vào kho!", 3.2f);
+                    EmitFeedback("Cây Táo Đỏ: Pip đã no nên cất +1 Táo vào kho, +4 Vui vẻ!");
+                }
+                else
+                {
+                    PetStats.Instance?.ApplyForageOrPlayReward(12, 4, 0, 0, "portal_apple", "red_apple_eaten");
+                    Speak("Chíp chíp! Tự nhảy lên cành cao ăn táo đỏ giòn ngọt quá!", 3.2f);
+                    EmitFeedback("Cây Táo Đỏ: Pip nhảy lên ăn +12 Độ no, +4 Vui vẻ!");
+                }
             }
 
             yield return new WaitForSeconds(0.55f);
@@ -1252,12 +1360,13 @@ namespace ARSmartPet.AR
         /// </summary>
         public void ChaseAndLeapCatchFirefly(Vector3 fireflyWorldPos, Action onCaught)
         {
+            if (_isKnockedOut || _autonomyPaused) return;
             MarkInteracted();
             _isPeeking = false;
             SetLocomotion(LocomotionMode.None);
+            StopMotionRoutines();
             ScheduleNextAutonomy();
 
-            if (_chaseRoutine != null) StopCoroutine(_chaseRoutine);
             _chaseRoutine = StartCoroutine(LeapCatchFireflyRoutine(fireflyWorldPos, onCaught));
         }
 
@@ -1265,29 +1374,31 @@ namespace ARSmartPet.AR
         {
             float baseY = _hasHomePosition ? _homePosition.y : transform.position.y;
             Vector3 groundDest = new Vector3(fireflyWorldPos.x, baseY, fireflyWorldPos.z);
+            float flatDist = Vector3.Distance(new Vector3(transform.position.x, baseY, transform.position.z), groundDest);
+            float moveSpeed = Mathf.Max(runSpeed * 1.4f, Mathf.Clamp(flatDist * 0.95f, 0.70f, 2.15f));
 
             LookAtWorldFlat(groundDest);
-            PlayAnim("Run", 3.0f, loopAsIdle: true);
+            PlayAnim(flatDist > 0.75f ? "Run" : "Walk", 3.5f, loopAsIdle: true);
             SetEye("Eyes_LookUp");
 
             float elapsed = 0f;
-            while (elapsed < 2.2f && Vector3.Distance(transform.position, groundDest) > 0.14f)
+            while (elapsed < 3.6f && Vector3.Distance(transform.position, groundDest) > 0.14f)
             {
                 elapsed += Time.deltaTime;
                 LookAtWorldFlat(groundDest);
-                transform.position = Vector3.MoveTowards(transform.position, groundDest, runSpeed * 1.25f * Time.deltaTime);
-                PetAudioManager.Instance?.PlayFootstep(fastRun: true);
+                transform.position = Vector3.MoveTowards(transform.position, groundDest, moveSpeed * Time.deltaTime);
+                PetAudioManager.Instance?.PlayFootstep(fastRun: flatDist > 0.75f);
                 yield return null;
             }
 
-            // Bật bay lên mổ con đom đóm trên không!
+            // Nhảy bật lên không trung đớp đom đóm trên cụm hoa cao!
             Vector3 leapStart = transform.position;
-            float peakHeight = Mathf.Clamp(fireflyWorldPos.y - baseY, 0.16f, 0.26f);
-            PlayAnim("Fly", 0.55f);
+            float peakHeight = Mathf.Clamp(fireflyWorldPos.y - baseY, 0.22f, 1.55f);
+            float leapDur = Mathf.Clamp(0.32f + peakHeight * 0.22f, 0.34f, 0.72f);
+            PlayAnim("Fly", leapDur + 0.12f);
             SetEye("Eyes_Excited");
             PetAudioManager.Instance?.PlayJump(true);
 
-            float leapDur = 0.28f;
             float tAcc = 0f;
             bool attacked = false;
             while (tAcc < leapDur)
@@ -1309,13 +1420,18 @@ namespace ARSmartPet.AR
             }
 
             transform.position = groundDest;
+            if (_isInPortal)
+            {
+                _homePosition = groundDest;
+                _hasHomePosition = true;
+            }
             BurstHearts(10);
             PetAudioManager.Instance?.PlayPickup(rare: true);
-            PetStats.Instance?.ApplyForageOrPlayReward(-2, 4, 3, 0, "play", "wild_firefly");
-            PlayAnim("Bounce", 0.9f);
+            PetStats.Instance?.ApplyForageOrPlayReward(0, 6, 0, 0, "portal_firefly", "flower_firefly");
+            PlayAnim("Bounce", 1.1f);
             SetEye("Eyes_Happy");
-            Speak("Chíp! Đớp trúng đom đóm rồi (+3 Xu)!", 2.8f);
-            EmitFeedback("Bắt Đom Đóm: +3 Xu, +4 Vui vẻ, -2 Độ no!");
+            Speak("Chíp! Nhảy đớp trúng đom đóm trên khóm hoa rồi (+6 Vui vẻ)!", 2.8f);
+            EmitFeedback("Đom Đóm Hoa: Pip nhảy lên bắt đom đóm cực vui (+6 Vui vẻ)!");
 
             yield return new WaitForSeconds(0.45f);
             LookAtCamera();
@@ -1351,20 +1467,23 @@ namespace ARSmartPet.AR
         /// </summary>
         public void ChaseAndKickBall(Vector3 ballWorldPos, Action onKicked)
         {
+            if (_isKnockedOut || _autonomyPaused) return;
             MarkInteracted();
+            _isPeeking = false;
             SetLocomotion(LocomotionMode.None);
+            StopMotionRoutines();
             ScheduleNextAutonomy();
 
-            if (_chaseRoutine != null) StopCoroutine(_chaseRoutine);
-            _chaseRoutine = StartCoroutine(ChaseToPointRoutine(ballWorldPos, 0.12f, () =>
+            _chaseRoutine = StartCoroutine(ChaseToPointRoutine(ballWorldPos, 0.16f, () =>
             {
-                PlayAnim("Attack", 0.55f);
+                PlayAnim("Attack", 0.65f);
                 SetEye("Eyes_Happy");
                 BurstHearts(8);
+                PetAudioManager.Instance?.PlayBallKick();
                 onKicked?.Invoke();
-                PetStats.Instance?.ApplyForageOrPlayReward(-2, 4, 0, 0, "play", "kick_ball");
-                Speak("Chíp chíp! Sút bóng vui quá!", 2.5f);
-                EmitFeedback("Đá bóng cùng Pip: +4 Vui vẻ, -2 Độ no!");
+                PetStats.Instance?.ApplyForageOrPlayReward(0, 6, 0, 0, "portal_ball", "kick_ball");
+                Speak("Chíp chíp! Sút bóng lăn trên bãi cỏ vui quá (+6 Vui vẻ)!", 2.6f);
+                EmitFeedback("Quả Bóng Khu Vườn: Pip chạy tới sút bóng (+6 Vui vẻ)!");
             }));
         }
 
@@ -1372,25 +1491,100 @@ namespace ARSmartPet.AR
         {
             float baseY = _hasHomePosition ? _homePosition.y : transform.position.y;
             Vector3 dest = new Vector3(targetWorldPos.x, baseY, targetWorldPos.z);
+            float flatDist = Vector3.Distance(new Vector3(transform.position.x, baseY, transform.position.z), dest);
+            float moveSpeed = Mathf.Max(runSpeed * 1.35f, Mathf.Clamp(flatDist * 0.95f, 0.68f, 2.15f));
 
             LookAtWorldFlat(dest);
-            PlayAnim("Run", 3.0f, loopAsIdle: true);
+            PlayAnim(flatDist > 0.75f ? "Run" : "Walk", 3.5f, loopAsIdle: true);
             SetEye("Eyes_Excited");
 
             float elapsed = 0f;
-            while (elapsed < 2.2f && Vector3.Distance(transform.position, dest) > stopDist)
+            while (elapsed < 3.6f && Vector3.Distance(transform.position, dest) > stopDist)
             {
                 elapsed += Time.deltaTime;
                 LookAtWorldFlat(dest);
-                transform.position = Vector3.MoveTowards(transform.position, dest, runSpeed * 1.15f * Time.deltaTime);
-                PetAudioManager.Instance?.PlayFootstep(fastRun: true);
+                transform.position = Vector3.MoveTowards(transform.position, dest, moveSpeed * Time.deltaTime);
+                PetAudioManager.Instance?.PlayFootstep(fastRun: flatDist > 0.75f);
                 yield return null;
+            }
+
+            if (_isInPortal)
+            {
+                _homePosition = transform.position;
+                _hasHomePosition = true;
             }
 
             onArrived?.Invoke();
             yield return new WaitForSeconds(0.45f);
             LookAtCamera();
             _chaseRoutine = null;
+        }
+
+        /// <summary>
+        /// Bấm xuống mặt đất / bãi cỏ: Pip đi bộ hoặc chạy lại đúng vị trí vừa bấm (thay cho cơ chế lắc máy cũ).
+        /// </summary>
+        public void WalkOrRunToPoint(Vector3 targetWorldPos)
+        {
+            if (_isKnockedOut || _autonomyPaused) return;
+            MarkInteracted();
+            _isPeeking = false;
+            SetLocomotion(LocomotionMode.None);
+            StopMotionRoutines();
+            ScheduleNextAutonomy();
+
+            float baseY = _hasHomePosition ? _homePosition.y : transform.position.y;
+            Vector3 dest = new Vector3(targetWorldPos.x, baseY, targetWorldPos.z);
+            _comeHereRoutine = StartCoroutine(WalkOrRunToPointRoutine(dest));
+        }
+
+        private IEnumerator WalkOrRunToPointRoutine(Vector3 dest)
+        {
+            float dist = Vector3.Distance(transform.position, dest);
+            if (dist < 0.06f)
+            {
+                LookAtCamera();
+                _comeHereRoutine = null;
+                yield break;
+            }
+
+            bool useRun = dist >= 0.85f;
+            float speed = useRun
+                ? Mathf.Clamp(dist * 0.92f, 0.75f, 2.05f)
+                : Mathf.Max(walkSpeed * 2.4f, 0.44f);
+
+            LookAtWorldFlat(dest);
+            PlayAnim(useRun ? "Run" : "Walk", 4.0f, loopAsIdle: true);
+            SetEye(useRun ? "Eyes_Excited" : "Eyes_Happy");
+            PetAudioManager.Instance?.PlayChirp(excited: false);
+
+            float elapsed = 0f;
+            while (elapsed < 3.8f && Vector3.Distance(transform.position, dest) > 0.04f)
+            {
+                elapsed += Time.deltaTime;
+                LookAtWorldFlat(dest);
+                transform.position = Vector3.MoveTowards(transform.position, dest, speed * Time.deltaTime);
+                PetAudioManager.Instance?.PlayFootstep(fastRun: useRun);
+                yield return null;
+            }
+
+            transform.position = dest;
+            if (_isInPortal)
+            {
+                _homePosition = dest;
+                _hasHomePosition = true;
+            }
+            else
+            {
+                SetHomePosition(dest);
+            }
+
+            LookAtCamera();
+            PlayAnim("Bounce", 1.1f);
+            SetEye("Eyes_Happy");
+            BurstHearts(6);
+            Speak("Chíp! Pip đi tới chỗ bạn gọi rồi nè!", 2.2f);
+            ScheduleNextAutonomy();
+            _comeHereRoutine = null;
         }
 
         private void LookAtWorldFlat(Vector3 worldTarget)
@@ -1464,6 +1658,155 @@ namespace ARSmartPet.AR
             _comeHereRoutine = null;
         }
 
+        public void EnterPortalMode(Vector3 insideWorldPos, bool flyImmediately)
+        {
+            if (!_isInPortal)
+            {
+                _outsideHomePosition = _hasHomePosition ? _homePosition : transform.position;
+                _hasOutsideHome = true;
+            }
+
+            _isInPortal = true;
+            _isPeeking = false;
+            MarkInteracted();
+            SetLocomotion(LocomotionMode.None);
+            _playground?.SetPlaygroundVisible(false);
+            _homePosition = insideWorldPos;
+            _hasHomePosition = true;
+
+            if (flyImmediately)
+            {
+                MovePortalSpot(insideWorldPos);
+            }
+        }
+
+        public void MovePortalSpot(Vector3 insideWorldPos)
+        {
+            if (!_isInPortal) return;
+            _homePosition = insideWorldPos;
+            _hasHomePosition = true;
+            StopMotionRoutines();
+            _comeHereRoutine = StartCoroutine(FlyToPortalSpotRoutine(
+                insideWorldPos,
+                "Bounce",
+                "Eyes_Happy",
+                "Chíp chíp! Khu rừng trong cổng đẹp quá bạn ơi!"
+            ));
+        }
+
+        public void ExitPortalMode()
+        {
+            if (!_isInPortal) return;
+
+            _isInPortal = false;
+            _isPeeking = false;
+            MarkInteracted();
+            SetLocomotion(LocomotionMode.None);
+            _playground?.SetPlaygroundVisible(!_autonomyPaused);
+
+            if (_hasOutsideHome)
+            {
+                _homePosition = _outsideHomePosition;
+                _hasHomePosition = true;
+                StopMotionRoutines();
+                _comeHereRoutine = StartCoroutine(FlyToPortalSpotRoutine(
+                    _outsideHomePosition,
+                    "Jump",
+                    "Eyes_Happy",
+                    "Chíp! Pip quay lại góc bàn quen rồi nè!"
+                ));
+            }
+        }
+
+        public void InteractAtPortalSpot(Vector3 spotWorldPos, string finishAnim, string finishEye, string speech)
+        {
+            if (_isKnockedOut || _autonomyPaused) return;
+            MarkInteracted();
+            _isPeeking = false;
+            SetLocomotion(LocomotionMode.None);
+            StopMotionRoutines();
+            _chaseRoutine = StartCoroutine(ChaseToPointRoutine(spotWorldPos, 0.10f, () =>
+            {
+                LookAtCamera();
+                PlayAnim(finishAnim, 1.8f);
+                SetEye(finishEye);
+                BurstHearts(10);
+                PetAudioManager.Instance?.PlayChirp(excited: true);
+                if (!string.IsNullOrEmpty(speech)) Speak(speech, 3.0f);
+                ScheduleNextAutonomy();
+            }));
+        }
+
+        /// <summary>
+        /// Bay dẫn đường phía trước mặt người chơi khi tiếp tục đi bộ trong rừng AR Portal.
+        /// </summary>
+        public void FlyGuideAhead(Vector3 destWorldPos)
+        {
+            if (!_isInPortal || _isKnockedOut || _autonomyPaused) return;
+            MarkInteracted();
+            SetLocomotion(LocomotionMode.None);
+            _homePosition = destWorldPos;
+            _hasHomePosition = true;
+            StopMotionRoutines();
+            _comeHereRoutine = StartCoroutine(FlyToPortalSpotRoutine(destWorldPos, "Idle_A", "Eyes_Happy", speech: null, silentBurst: true));
+        }
+
+        /// <summary>
+        /// Đồng bộ vị trí khu vực chim ngoài cổng khi người dùng chuyển giữa cỡ Sàn 1:1 và Bàn Mini.
+        /// </summary>
+        public void RelocateOutsideHome(Vector3 outsidePos)
+        {
+            _outsideHomePosition = outsidePos;
+            _hasOutsideHome = true;
+            if (!_isInPortal)
+            {
+                transform.position = outsidePos;
+                SetHomePosition(outsidePos);
+                LookAtCamera();
+            }
+        }
+
+        private IEnumerator FlyToPortalSpotRoutine(Vector3 dest, string finishAnim, string finishEye, string speech, bool silentBurst = false)
+        {
+            Vector3 start = transform.position;
+            float dist = Vector3.Distance(start, dest);
+
+            if (dist >= 0.08f)
+            {
+                LookAtWorldFlat(dest);
+                PlayAnim("Fly", 2.5f, loopAsIdle: true);
+                SetEye("Eyes_Excited");
+                PetAudioManager.Instance?.PlayWingFlap();
+
+                float duration = Mathf.Clamp(dist / 1.45f, 0.32f, 1.05f);
+                float arcPeak = Mathf.Clamp(dist * 0.14f, 0.06f, 0.24f);
+                float elapsed = 0f;
+
+                while (elapsed < duration)
+                {
+                    elapsed += Time.deltaTime;
+                    float t = Mathf.Clamp01(elapsed / duration);
+                    Vector3 p = Vector3.Lerp(start, dest, t);
+                    p.y = dest.y + Mathf.Sin(t * Mathf.PI) * arcPeak;
+                    transform.position = p;
+                    yield return null;
+                }
+            }
+
+            transform.position = dest;
+            LookAtCamera();
+            PlayAnim(finishAnim, 1.6f, loopAsIdle: finishAnim == "Idle_A");
+            SetEye(finishEye);
+            if (!silentBurst)
+            {
+                BurstHearts(10);
+                PetAudioManager.Instance?.PlayChirp(excited: true);
+            }
+            if (!string.IsNullOrEmpty(speech)) Speak(speech, 3.0f);
+            ScheduleNextAutonomy();
+            _comeHereRoutine = null;
+        }
+
         private void CheckCameraDistanceAndShake()
         {
             if (_camTransform == null && Camera.main != null)
@@ -1472,32 +1815,12 @@ namespace ARSmartPet.AR
             }
             if (_camTransform == null || _isKnockedOut) return;
 
+            if (_isInPortal || _playground == null) return;
+
             Vector3 camPos = _camTransform.position;
             float dist = Vector3.Distance(camPos, transform.position);
 
-            // 1. Vẫy / lắc nhẹ điện thoại khi ở xa >= 1.5m -> gọi chim bay lại gần mép bàn trước mặt
-            if (dist >= comeHereMinDistance && Time.time >= _shakeCooldownUntil && !IsBusy)
-            {
-                if (DetectPhoneShake())
-                {
-                    _shakeCooldownUntil = Time.time + 3.0f;
-                    Vector3 flatForward = _camTransform.forward;
-                    flatForward.y = 0f;
-                    if (flatForward.sqrMagnitude < 0.001f) flatForward = Vector3.forward;
-                    flatForward.Normalize();
-
-                    float tableY = _hasHomePosition ? _homePosition.y : transform.position.y;
-                    Vector3 nearCamTablePos = new Vector3(
-                        camPos.x + flatForward.x * 0.65f,
-                        tableY,
-                        camPos.z + flatForward.z * 0.65f
-                    );
-                    ComeHereTo(nearCamTablePos);
-                    return;
-                }
-            }
-
-            // 2. Peek-a-Boo: đưa điện thoại kề sát (< 0.42m) -> Pip choáng rồi lùi sau cây ló đầu, CHỈ đi ra khi người chơi bấm vào Pip
+            // Peek-a-Boo (chỉ bật khi sân chơi ngoài cổng có cây để ló đầu)
             if (!_isPeeking && dist >= 0.52f)
             {
                 _wasOutsidePeekZone = true;
@@ -1631,46 +1954,6 @@ namespace ARSmartPet.AR
             EmitFeedback("Tìm thấy Pip! Pip đã bước ra ngang hàng với cây (+4 Vui vẻ).");
             ScheduleNextAutonomy();
             _comeHereRoutine = null;
-        }
-
-        private static void EnableAccelerometerIfPresent()
-        {
-            #if ENABLE_INPUT_SYSTEM
-            if (Accelerometer.current != null && !Accelerometer.current.enabled)
-            {
-                InputSystem.EnableDevice(Accelerometer.current);
-            }
-            #endif
-        }
-
-        private bool DetectPhoneShake()
-        {
-            Vector3 accel = Vector3.zero;
-            bool hasSensor = false;
-
-            #if ENABLE_INPUT_SYSTEM
-            if (Accelerometer.current != null && Accelerometer.current.enabled)
-            {
-                accel = Accelerometer.current.acceleration.ReadValue();
-                hasSensor = true;
-            }
-            #endif
-
-            if (!hasSensor && SystemInfo.supportsAccelerometer)
-            {
-                accel = Input.acceleration;
-                hasSensor = true;
-            }
-
-            if (!hasSensor) return false;
-
-            // Đo độ lệch gia tốc so với trọng lực 1G để nhạy khi lắc/vẫy điện thoại ở 60fps
-            float gravityDeviation = Mathf.Abs(accel.magnitude - 1.0f);
-            float frameDelta = _hasAccelSample ? (accel - _lastAccelSample).magnitude : 0f;
-            _lastAccelSample = accel;
-            _hasAccelSample = true;
-
-            return gravityDeviation >= shakeThreshold || frameDelta >= shakeThreshold;
         }
 
         /// <summary>
